@@ -66,6 +66,12 @@ jobs:
           npx --yes eas-cli@latest build:view "$EAS_BUILD_ID" --json > build/android-build.json
           node scripts/download-apk.mjs build/android-build.json build/manoktek.apk
 
+      - name: Free disk space for the emulator
+        run: |
+          # The APK is already built; the standalone smoke script uses only Node built-ins.
+          rm -rf node_modules
+          df -h .
+
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
