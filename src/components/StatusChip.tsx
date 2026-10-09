@@ -32,7 +32,11 @@ export function StatusChip({ status }: { status: DeviceHealth }) {
   const label = t(`status.${status}`);
 
   return (
-    <View style={[styles.chip, { backgroundColor: tone.bg }]} accessible accessibilityLabel={t('status.a11y', { status: label })}>
+    <View
+      style={[styles.chip, { backgroundColor: tone.bg }]}
+      accessible
+      accessibilityLabel={t('status.a11y', { status: label })}
+    >
       <Icon name={ICON[status]} size={16} color={tone.fg} />
       <Text variant="label" color={tone.fg}>
         {label}

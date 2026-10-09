@@ -14,7 +14,10 @@ export interface LocalDb {
   run(sql: string, params?: SqlValue[]): Promise<{ changes: number }>;
   all<T>(sql: string, params?: SqlValue[]): Promise<T[]>;
   first<T>(sql: string, params?: SqlValue[]): Promise<T | null>;
-  /** Run `fn` atomically. Only queries made through `tx` belong to the transaction. */
+  /**
+   * Run `fn` atomically. Use only `tx` inside it: writes through the outer db
+   * wait for the transaction to finish (calling them inside `fn` would deadlock).
+   */
   transaction(fn: (tx: LocalDb) => Promise<void>): Promise<void>;
 }
 
@@ -72,7 +75,11 @@ export async function getMeta(db: LocalDb, key: string): Promise<string | null> 
 
 export async function setMeta(db: LocalDb, key: string, value: string | null): Promise<void> {
   if (value === null) await db.run('DELETE FROM meta WHERE key = ?', [key]);
-  else await db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, value]);
+  else
+    await db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [
+      key,
+      value,
+    ]);
 }
 
 // ---- records ---------------------------------------------------------------
@@ -103,9 +110,7 @@ export async function putRecords(db: LocalDb, tbl: string, records: LocalRecord[
       [tbl, ...chunk.map((r) => r.id)],
     );
     const before = new Map(existing.map((e) => [e.id, e.data]));
-    const fresh = chunk
-      .map((r) => ({ ...r, json: JSON.stringify(r.data) }))
-      .filter((r) => before.get(r.id) !== r.json);
+    const fresh = chunk.map((r) => ({ ...r, json: JSON.stringify(r.data) })).filter((r) => before.get(r.id) !== r.json);
     if (fresh.length === 0) continue;
     changed += fresh.length;
     await db.run(

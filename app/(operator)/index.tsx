@@ -27,6 +27,7 @@ import { MenuButton } from '@/features/navigation/SideMenu';
 import { SyncBanner } from '@/features/sync/SyncBanner';
 import { useNow } from '@/hooks/useNow';
 import { useT } from '@/i18n';
+import { avatarUrl } from '@/lib/avatar';
 import { formatSafeRange, formatTime, formatValue, timeAgo } from '@/lib/format';
 import { adviceFor, issueKey, type Parameter, type ParameterRisk, type RiskLevel } from '@/shared/risk';
 import { useConnection } from '@/store/connection';
@@ -49,7 +50,9 @@ export default function HomeScreen() {
 
   const frame = (children: ReactNode) => (
     <SheetLayout
-      emblem={<Avatar name={profile?.full_name || profile?.username} size={192} />}
+      emblem={
+        <Avatar name={profile?.full_name || profile?.username} photo={avatarUrl(profile?.avatar_path)} size={192} />
+      }
       left={<MenuButton />}
       footer={<NotificationsSheet />}
       footerSpace={NOTIFICATIONS_SHEET_HEIGHT}
@@ -89,9 +92,16 @@ export default function HomeScreen() {
   if (level === 'low') headline = t('issue.allGood');
   else if (driver) {
     const issue = t(issueKey(driver.risk.parameter, driver.risk.direction ?? 'high'));
-    headline = multiNode ? t('dashboard.affected', { issue, section: sectionName(driver.view.node.node_location) }) : issue;
+    headline = multiNode
+      ? t('dashboard.affected', { issue, section: sectionName(driver.view.node.node_location) })
+      : issue;
   }
-  const latest = focus.map((v) => v.readingAt).filter((x): x is string => !!x).sort().pop() ?? null;
+  const latest =
+    focus
+      .map((v) => v.readingAt)
+      .filter((x): x is string => !!x)
+      .sort()
+      .pop() ?? null;
   const advice = adviceFor((selected ?? summary.worst?.view ?? views[0])?.classification ?? EMPTY_CLASSIFICATION);
   const offlineNodes = focus.filter((v) => v.health === 'offline');
 
@@ -103,7 +113,10 @@ export default function HomeScreen() {
     return {
       risk,
       source,
-      updatedText: !selected && multiNode && source ? `${sectionName(source.node.node_location)} · ${updated}` : t('common.updated', { time: updated }),
+      updatedText:
+        !selected && multiNode && source
+          ? `${sectionName(source.node.node_location)} · ${updated}`
+          : t('common.updated', { time: updated }),
     };
   };
   const ammonia = reading('ammonia');
@@ -171,7 +184,9 @@ export default function HomeScreen() {
         level={level}
         ammonia={formatValue('ammonia', ammonia.risk.value, !!ammonia.source?.node.ammonia_below_detection)}
         ammoniaLevel={ammonia.risk.level}
-        ammoniaStatus={ammonia.risk.direction ? t(issueKey('ammonia', ammonia.risk.direction)) : t('dashboard.noReading')}
+        ammoniaStatus={
+          ammonia.risk.direction ? t(issueKey('ammonia', ammonia.risk.direction)) : t('dashboard.noReading')
+        }
         safeRange={formatSafeRange('ammonia', view.thresholds)}
         headline={headline}
         updatedText={t('common.updated', { time: timeAgo(latest, now) })}
@@ -199,7 +214,12 @@ export default function HomeScreen() {
         ))}
       </Card>
 
-      <Button label={t('history.eventLog')} variant="outline" icon="format-list-bulleted" onPress={() => router.push('/events')} />
+      <Button
+        label={t('history.eventLog')}
+        variant="outline"
+        icon="format-list-bulleted"
+        onPress={() => router.push('/events')}
+      />
     </>,
   );
 }
@@ -215,7 +235,15 @@ interface RiskSummaryCardProps {
 }
 
 /** Figma third card: fan disc · "MODERATE RISK" / "Ammonia Level: 22PPM". */
-function RiskSummaryCard({ level, ammonia, ammoniaLevel, ammoniaStatus, safeRange, headline, updatedText }: RiskSummaryCardProps) {
+function RiskSummaryCard({
+  level,
+  ammonia,
+  ammoniaLevel,
+  ammoniaStatus,
+  safeRange,
+  headline,
+  updatedText,
+}: RiskSummaryCardProps) {
   const t = useT();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -229,7 +257,14 @@ function RiskSummaryCard({ level, ammonia, ammoniaLevel, ammoniaStatus, safeRang
       accessible
       accessibilityRole="summary"
       accessibilityLiveRegion="polite"
-      accessibilityLabel={[t(`risk.title.${key}`), headline, t('home.ammoniaLevel', { value: ammonia }), ammoniaStatus, t('dashboard.safeRange', { range: safeRange }), updatedText].join('. ')}
+      accessibilityLabel={[
+        t(`risk.title.${key}`),
+        headline,
+        t('home.ammoniaLevel', { value: ammonia }),
+        ammoniaStatus,
+        t('dashboard.safeRange', { range: safeRange }),
+        updatedText,
+      ].join('. ')}
     >
       <View style={styles.summaryCard}>
         <View style={[styles.disc, alarming ? { backgroundColor: c.solid } : null]}>
@@ -249,7 +284,11 @@ function RiskSummaryCard({ level, ammonia, ammoniaLevel, ammoniaStatus, safeRang
       </View>
       <View style={styles.statusRow}>
         <Icon name={RISK_ICON[ammoniaKey]} size={18} color={colors.risk[ammoniaKey].fg} />
-        <Text variant="label" color={ammoniaLevel && ammoniaLevel !== 'low' ? colors.risk[ammoniaKey].fg : 'text'} style={styles.statusText}>
+        <Text
+          variant="label"
+          color={ammoniaLevel && ammoniaLevel !== 'low' ? colors.risk[ammoniaKey].fg : 'text'}
+          style={styles.statusText}
+        >
           {level === 'low' ? `${ammoniaStatus} · ${t('dashboard.safeRange', { range: safeRange })}` : headline}
         </Text>
         <Text variant="caption" color="textMuted">
@@ -280,11 +319,24 @@ const useStyles = makeStyles((t) =>
       borderRadius: t.radius.pill,
       ...elevation,
     },
-    disc: { width: 50, height: 50, borderRadius: 25, backgroundColor: t.colors.paper, alignItems: 'center', justifyContent: 'center' },
+    disc: {
+      width: 50,
+      height: 50,
+      borderRadius: 25,
+      backgroundColor: t.colors.paper,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     summaryText: { flex: 1, alignItems: 'center', gap: 2 },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs },
     riskTitle: { fontSize: 20, lineHeight: 26 },
-    statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: t.spacing.xs, paddingHorizontal: t.spacing.xl },
+    statusRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: t.spacing.xs,
+      paddingHorizontal: t.spacing.xl,
+    },
     statusText: { flexGrow: 1, flexShrink: 1, flexBasis: 180 },
   }),
 );

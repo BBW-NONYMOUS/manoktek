@@ -18,7 +18,12 @@ export function GlowBackground() {
     { cx: width * 0.08, cy: height * 1.0, color: b },
   ];
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <Svg width={width} height={height}>
         <Defs>
           {blobs.map((blob, i) => (

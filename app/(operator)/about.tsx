@@ -19,7 +19,9 @@ export default function AboutScreen() {
   return (
     <View style={styles.fill}>
       <GlowBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}
+      >
         <Logo width={Math.min(350, width - 48)} style={styles.logo} />
         {SECTIONS.map((s) => (
           <View key={s} style={styles.section}>
@@ -33,7 +35,11 @@ export default function AboutScreen() {
           {t('about.version', { version: Constants.expoConfig?.version ?? '1.0.0' })}
         </Text>
         <View style={styles.returnRow}>
-          <Button label={t('menu.returnBack')} variant="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <Button
+            label={t('menu.returnBack')}
+            variant="outline"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
         </View>
       </ScrollView>
     </View>
@@ -47,7 +53,13 @@ const useStyles = makeStyles((t) =>
     logo: { alignSelf: 'center' },
     section: { gap: t.spacing.xs },
     heading: { fontFamily: t.typography.display.fontFamily, fontSize: 21, lineHeight: 27, color: t.colors.text },
-    body: { fontFamily: t.typography.lead.fontFamily, fontSize: 16, lineHeight: 21, textAlign: 'justify', color: t.colors.text },
+    body: {
+      fontFamily: t.typography.lead.fontFamily,
+      fontSize: 16,
+      lineHeight: 21,
+      textAlign: 'justify',
+      color: t.colors.text,
+    },
     returnRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 'auto' },
   }),
 );

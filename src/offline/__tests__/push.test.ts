@@ -8,9 +8,22 @@ const NOW = Date.parse('2026-10-08T06:00:00Z');
 const MIN = 60_000;
 let seq = 0;
 
-async function queue<K extends OpKind>(db: LocalDb, kind: K, entity: string, payload: OpPayloads[K], queuedAt = NOW): Promise<OutboxRow> {
+async function queue<K extends OpKind>(
+  db: LocalDb,
+  kind: K,
+  entity: string,
+  payload: OpPayloads[K],
+  queuedAt = NOW,
+): Promise<OutboxRow> {
   const clientId = `c${++seq}`;
-  const op: NewOp<K> = { clientId, kind, entity, payload, base: await currentVersion(db, kind, payload), queuedAt: new Date(queuedAt).toISOString() };
+  const op: NewOp<K> = {
+    clientId,
+    kind,
+    entity,
+    payload,
+    base: await currentVersion(db, kind, payload),
+    queuedAt: new Date(queuedAt).toISOString(),
+  };
   await enqueue(db, op);
   const row = (await getOutboxRow(db, clientId))!;
   await applyLocal(db, row);
@@ -45,7 +58,9 @@ describe('push', () => {
   let db: LocalDb;
   beforeEach(async () => {
     db = await memoryDb();
-    await putRecords(db, 'alert_settings', [{ id: '1', device_id: null, ts: null, data: { id: 1, offline_command_max_minutes: 10 } }]);
+    await putRecords(db, 'alert_settings', [
+      { id: '1', device_id: null, ts: null, data: { id: 1, offline_command_max_minutes: 10 } },
+    ]);
     await putRecords(db, 'poultry_houses', [{ id: 'h1', device_id: null, ts: null, data: house() }]);
   });
 
@@ -82,12 +97,19 @@ describe('push', () => {
   });
 
   it('a refused change does not block the rest, and its command placeholder disappears', async () => {
-    const cmd = await queue(db, 'send_command', 'command:d1:exhaust_fan', { deviceId: 'd1', actuator: 'exhaust_fan', action: 'on', userId: 'u1' });
+    const cmd = await queue(db, 'send_command', 'command:d1:exhaust_fan', {
+      deviceId: 'd1',
+      actuator: 'exhaust_fan',
+      action: 'on',
+      userId: 'u1',
+    });
     await queue(db, 'ack_alert', 'alert:1', { id: 1, userId: 'u1' });
     expect(await getRecord(db, 'actuator_commands', `local:${cmd.client_id}`)).not.toBeNull();
 
     const send = sendWith((row) =>
-      row.kind === 'send_command' ? { kind: 'failed', error: 'This sensor node is offline.', code: 'P0001' } : { kind: 'ok', value: null },
+      row.kind === 'send_command'
+        ? { kind: 'failed', error: 'This sensor node is offline.', code: 'P0001' }
+        : { kind: 'ok', value: null },
     );
     await push(db, { send, now: NOW, commandMaxAgeMs: 10 * MIN });
 
@@ -99,7 +121,13 @@ describe('push', () => {
   });
 
   it('drops fan/lamp commands that waited longer than the limit, without sending them', async () => {
-    await queue(db, 'send_command', 'command:d1:heat_lamp', { deviceId: 'd1', actuator: 'heat_lamp', action: 'on', userId: 'u1' }, NOW - 11 * MIN);
+    await queue(
+      db,
+      'send_command',
+      'command:d1:heat_lamp',
+      { deviceId: 'd1', actuator: 'heat_lamp', action: 'on', userId: 'u1' },
+      NOW - 11 * MIN,
+    );
     const send = sendWith(() => ({ kind: 'ok', value: null }));
 
     await push(db, { send, now: NOW, commandMaxAgeMs: 10 * MIN });

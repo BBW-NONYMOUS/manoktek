@@ -30,7 +30,7 @@ export function useSendCommand(deviceId: string | null) {
     mutationFn: ({ actuator, action }: { actuator: ActuatorType; action: ActuatorAction }) =>
       api.sendCommand(deviceId!, actuator, action),
     onSuccess: (cmd) => {
-      queryClient.setQueryData(qk.commands(cmd.device_id), (old: typeof cmd[] | undefined) => [cmd, ...(old ?? [])]);
+      queryClient.setQueryData(qk.commands(cmd.device_id), (old: (typeof cmd)[] | undefined) => [cmd, ...(old ?? [])]);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: qk.commands(deviceId ?? '') });

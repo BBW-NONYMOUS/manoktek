@@ -133,7 +133,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       clearNotice: () => setNotice(null),
     };
-  }, [session, profileQuery.data, profileQuery.isPending, profileQuery.fetchStatus, notice, signIn, signInWithGoogle, signUp, signOut]);
+  }, [
+    session,
+    profileQuery.data,
+    profileQuery.isPending,
+    profileQuery.fetchStatus,
+    notice,
+    signIn,
+    signInWithGoogle,
+    signUp,
+    signOut,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

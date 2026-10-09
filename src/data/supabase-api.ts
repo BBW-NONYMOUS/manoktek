@@ -1,7 +1,9 @@
 import { FunctionsHttpError, type PostgrestError, type RealtimeChannel } from '@supabase/supabase-js';
 
 import type { Json } from '@/lib/database.types';
+import { AVATAR_BUCKET } from '@/lib/avatar';
 import { requireSupabase, supabase } from '@/lib/supabase';
+import { EMAIL_VERIFICATION_REDIRECT } from '@/features/auth/email-verification';
 
 import { ApiError, type AuthSession, type ManokApi } from './api';
 import type {
@@ -20,7 +22,10 @@ const NODE_STATUS_COLUMNS =
 const ALERT_WITH_NODE = '*, devices(device_name, node_location, poultry_houses(name))';
 
 /** Map Postgres/PostgREST errors to plain-language messages. */
-function fail(error: PostgrestError | Error | null | undefined, fallback = 'Something went wrong. Please try again.'): never {
+function fail(
+  error: PostgrestError | Error | null | undefined,
+  fallback = 'Something went wrong. Please try again.',
+): never {
   if (!error) throw new ApiError(fallback);
   const code = 'code' in error ? (error.code as string | undefined) : undefined;
   if (code === '42501') throw new ApiError('You do not have permission to do this.', code);
@@ -33,7 +38,11 @@ function fail(error: PostgrestError | Error | null | undefined, fallback = 'Some
 }
 
 type AlertJoinRow = Omit<AlertWithNode, 'node_location' | 'device_name' | 'house_name'> & {
-  devices: { device_name: string; node_location: AlertWithNode['node_location']; poultry_houses: { name: string } | null } | null;
+  devices: {
+    device_name: string;
+    node_location: AlertWithNode['node_location'];
+    poultry_houses: { name: string } | null;
+  } | null;
 };
 
 function flattenAlert(row: AlertJoinRow): AlertWithNode {
@@ -58,11 +67,9 @@ async function invokeAdmin<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-function applyRange<Q extends { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q }>(
-  q: Q,
-  column: string,
-  f: HistoryFilter,
-): Q {
+function applyRange<
+  Q extends { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q },
+>(q: Q, column: string, f: HistoryFilter): Q {
   let out = q.in('device_id', f.deviceIds).gte(column, f.since);
   if (f.until) out = out.lte(column, f.until);
   return out;
@@ -119,13 +126,22 @@ export const supabaseApi: ManokApi = {
         throw new ApiError('This account has been deactivated. Please contact your administrator.', 'inactive');
       }
       if (/provider is not enabled|unsupported provider/i.test(error.message)) {
-        throw new ApiError('Google sign-in is not turned on for this server yet. Please log in with your email and password.', 'google_disabled');
+        throw new ApiError(
+          'Google sign-in is not turned on for this server yet. Please log in with your email and password.',
+          'google_disabled',
+        );
       }
       if (/audience|nonce/i.test(error.message)) {
-        throw new ApiError('Google sign-in is not set up correctly on the server (client ID or nonce setting). Please contact your administrator.', 'google_config');
+        throw new ApiError(
+          'Google sign-in is not set up correctly on the server (client ID or nonce setting). Please contact your administrator.',
+          'google_config',
+        );
       }
       if (/signups? not allowed|signup is disabled/i.test(error.message)) {
-        throw new ApiError('Sign up is turned off on this server. Please ask your administrator for an account.', 'disabled');
+        throw new ApiError(
+          'Sign up is turned off on this server. Please ask your administrator for an account.',
+          'disabled',
+        );
       }
       fail(error);
     }
@@ -137,7 +153,10 @@ export const supabaseApi: ManokApi = {
     const { error } = await requireSupabase().auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { username: username.trim(), contact_number } },
+      options: {
+        emailRedirectTo: EMAIL_VERIFICATION_REDIRECT,
+        data: { username: username.trim(), contact_number },
+      },
     });
     if (error) {
       if (/already registered|already exists/i.test(error.message)) {
@@ -147,7 +166,10 @@ export const supabaseApi: ManokApi = {
         throw new ApiError('That username is already taken. Please choose another.', 'username');
       }
       if (/signups? not allowed|signup is disabled/i.test(error.message)) {
-        throw new ApiError('Sign up is turned off on this server. Please ask your administrator for an account.', 'disabled');
+        throw new ApiError(
+          'Sign up is turned off on this server. Please ask your administrator for an account.',
+          'disabled',
+        );
       }
       fail(error);
     }
@@ -184,6 +206,26 @@ export const supabaseApi: ManokApi = {
     if (!auth.user) throw new ApiError('Please sign in again.', 'auth');
     const { data, error } = await sb.from('profiles').select('*').eq('id', auth.user.id).single();
     if (error) fail(error);
+    return data as Profile;
+  },
+
+  async setMyAvatar(jpeg) {
+    const sb = requireSupabase();
+    const { data: auth } = await sb.auth.getUser();
+    if (!auth.user) throw new ApiError('Please sign in again.', 'auth');
+    const bucket = sb.storage.from(AVATAR_BUCKET);
+    // A new name per upload, so phones never show a cached old photo.
+    const path = jpeg ? `${auth.user.id}/avatar-${Date.now()}.jpg` : null;
+    if (jpeg && path) {
+      const { error } = await bucket.upload(path, jpeg, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw new ApiError(error.message, 'upload');
+    }
+    const { data, error } = await sb.rpc('set_my_avatar', { p_path: path });
+    if (error) fail(error);
+    // Tidy up earlier photos (best effort — a leftover file is harmless).
+    const { data: files } = await bucket.list(auth.user.id);
+    const old = (files ?? []).map((f) => `${auth.user.id}/${f.name}`).filter((p) => p !== path);
+    if (old.length) await bucket.remove(old).catch(() => undefined);
     return data as Profile;
   },
 
@@ -251,7 +293,11 @@ export const supabaseApi: ManokApi = {
   },
 
   async getAlerts({ limit, before }) {
-    let q = requireSupabase().from('alerts').select(ALERT_WITH_NODE).order('created_at', { ascending: false }).limit(limit);
+    let q = requireSupabase()
+      .from('alerts')
+      .select(ALERT_WITH_NODE)
+      .order('created_at', { ascending: false })
+      .limit(limit);
     if (before) q = q.lt('created_at', before);
     const { data, error } = await q;
     if (error) fail(error);
@@ -282,23 +328,51 @@ export const supabaseApi: ManokApi = {
   async getEventLog(filter) {
     const sb = requireSupabase();
     const [alerts, logs, events] = await Promise.all([
-      applyRange(sb.from('alerts').select('*'), 'created_at', filter).order('created_at', { ascending: false }).limit(200),
-      applyRange(sb.from('actuator_logs').select('*'), 'executed_at', filter).order('executed_at', { ascending: false }).limit(200),
-      applyRange(sb.from('device_events').select('*'), 'started_at', filter).order('started_at', { ascending: false }).limit(200),
+      applyRange(sb.from('alerts').select('*'), 'created_at', filter)
+        .order('created_at', { ascending: false })
+        .limit(200),
+      applyRange(sb.from('actuator_logs').select('*'), 'executed_at', filter)
+        .order('executed_at', { ascending: false })
+        .limit(200),
+      applyRange(sb.from('device_events').select('*'), 'started_at', filter)
+        .order('started_at', { ascending: false })
+        .limit(200),
     ]);
     if (alerts.error) fail(alerts.error);
     if (logs.error) fail(logs.error);
     if (events.error) fail(events.error);
     const items: EventLogItem[] = [
-      ...(alerts.data ?? []).map((a) => ({ kind: 'alert' as const, id: `a${a.id}`, at: a.created_at, deviceId: a.device_id, alert: a })),
-      ...(logs.data ?? []).map((l) => ({ kind: 'actuator' as const, id: `l${l.id}`, at: l.executed_at, deviceId: l.device_id, log: l })),
-      ...(events.data ?? []).map((e) => ({ kind: 'device' as const, id: `e${e.id}`, at: e.started_at, deviceId: e.device_id, event: e })),
+      ...(alerts.data ?? []).map((a) => ({
+        kind: 'alert' as const,
+        id: `a${a.id}`,
+        at: a.created_at,
+        deviceId: a.device_id,
+        alert: a,
+      })),
+      ...(logs.data ?? []).map((l) => ({
+        kind: 'actuator' as const,
+        id: `l${l.id}`,
+        at: l.executed_at,
+        deviceId: l.device_id,
+        log: l,
+      })),
+      ...(events.data ?? []).map((e) => ({
+        kind: 'device' as const,
+        id: `e${e.id}`,
+        at: e.started_at,
+        deviceId: e.device_id,
+        event: e,
+      })),
     ];
     return items.sort((a, b) => b.at.localeCompare(a.at));
   },
 
-  async registerPushToken(token, platform) {
-    const { error } = await requireSupabase().rpc('register_push_token', { p_token: token, p_platform: platform });
+  async registerPushToken(token, platform, muted = false) {
+    const { error } = await requireSupabase().rpc('register_push_token', {
+      p_token: token,
+      p_platform: platform,
+      p_muted: muted,
+    });
     if (error) fail(error);
   },
 
@@ -373,7 +447,12 @@ export const supabaseApi: ManokApi = {
       p_bands: bands.map((b) => ({ risk_level: b.risk_level, min_value: b.min_value, max_value: b.max_value })) as Json,
     });
     if (error) fail(error);
-    return (data ?? []).map(({ parameter: p, risk_level, min_value, max_value }) => ({ parameter: p, risk_level, min_value, max_value }));
+    return (data ?? []).map(({ parameter: p, risk_level, min_value, max_value }) => ({
+      parameter: p,
+      risk_level,
+      min_value,
+      max_value,
+    }));
   },
 
   async saveCalibration(deviceId, input) {
@@ -412,8 +491,12 @@ export const supabaseApi: ManokApi = {
   async getTransmissions(filter) {
     const sb = requireSupabase();
     const [dht, nh3] = await Promise.all([
-      applyRange(sb.from('dht22_readings').select('*'), 'recorded_at', filter).order('recorded_at', { ascending: false }).limit(500),
-      applyRange(sb.from('ammonia_readings').select('*'), 'recorded_at', filter).order('recorded_at', { ascending: false }).limit(500),
+      applyRange(sb.from('dht22_readings').select('*'), 'recorded_at', filter)
+        .order('recorded_at', { ascending: false })
+        .limit(500),
+      applyRange(sb.from('ammonia_readings').select('*'), 'recorded_at', filter)
+        .order('recorded_at', { ascending: false })
+        .limit(500),
     ]);
     if (dht.error) fail(dht.error);
     if (nh3.error) fail(nh3.error);
@@ -451,7 +534,11 @@ export const supabaseApi: ManokApi = {
   },
 
   async getAllAlerts(filter) {
-    const { data, error } = await applyRange(requireSupabase().from('alerts').select(ALERT_WITH_NODE), 'created_at', filter)
+    const { data, error } = await applyRange(
+      requireSupabase().from('alerts').select(ALERT_WITH_NODE),
+      'created_at',
+      filter,
+    )
       .order('created_at', { ascending: false })
       .limit(500);
     if (error) fail(error);

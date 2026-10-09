@@ -38,7 +38,10 @@ export default function HelpScreen() {
   const bands = thresholds.data ?? [];
 
   const ranges = (level: RiskLevel) =>
-    t('faq.monitoring.ranges', Object.fromEntries(PARAMETERS.map((p) => [p, rangesFor(p, level, bands)])) as Record<Parameter, string>);
+    t(
+      'faq.monitoring.ranges',
+      Object.fromEntries(PARAMETERS.map((p) => [p, rangesFor(p, level, bands)])) as Record<Parameter, string>,
+    );
 
   const levels = [
     { level: 'low', name: t('faq.monitoring.low'), body: t('faq.monitoring.lowBody') },
@@ -49,7 +52,9 @@ export default function HelpScreen() {
   return (
     <View style={styles.fill}>
       <GlowBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}
+      >
         <Logo width={Math.min(350, width - 48)} style={styles.logo} />
         <Text style={styles.title} accessibilityRole="header">
           {t('faq.title')}
@@ -70,7 +75,9 @@ export default function HelpScreen() {
               <Bullet level={1}>{ranges(l.level)}</Bullet>
             </View>
           ))}
-          <Bullet>{t('help.unknown.title')}: {t('help.unknown.body')}</Bullet>
+          <Bullet>
+            {t('help.unknown.title')}: {t('help.unknown.body')}
+          </Bullet>
           <Bullet>{t('help.note')}</Bullet>
         </Accordion>
 
@@ -103,7 +110,11 @@ export default function HelpScreen() {
         </Accordion>
 
         <View style={styles.returnRow}>
-          <Button label={t('menu.returnBack')} variant="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <Button
+            label={t('menu.returnBack')}
+            variant="outline"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
         </View>
       </ScrollView>
     </View>

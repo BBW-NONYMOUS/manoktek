@@ -42,7 +42,11 @@ export default function CalibrationScreen() {
   if (!device) {
     return (
       <Screen>
-        <EmptyState icon="access-point-off" title="No sensor nodes yet" message="Register a node under Houses & sensors first." />
+        <EmptyState
+          icon="access-point-off"
+          title="No sensor nodes yet"
+          message="Register a node under Houses & sensors first."
+        />
       </Screen>
     );
   }
@@ -53,7 +57,10 @@ export default function CalibrationScreen() {
     <Screen>
       <ChoiceChips
         label="Sensor node"
-        options={(devices.data ?? []).map((d) => ({ value: d.id, label: `${d.device_name} (${t(`location.${d.node_location}`)})` }))}
+        options={(devices.data ?? []).map((d) => ({
+          value: d.id,
+          label: `${d.device_name} (${t(`location.${d.node_location}`)})`,
+        }))}
         value={device.id}
         onChange={setDeviceId}
       />
@@ -104,7 +111,14 @@ function CalibrationForm({ device }: { device: Device }) {
       control={form.control}
       name={name}
       render={({ field: f, fieldState }) => (
-        <TextField label={label} hint={hint} value={f.value} onChangeText={f.onChange} error={fieldState.error?.message} keyboardType="numbers-and-punctuation" />
+        <TextField
+          label={label}
+          hint={hint}
+          value={f.value}
+          onChangeText={f.onChange}
+          error={fieldState.error?.message}
+          keyboardType="numbers-and-punctuation"
+        />
       )}
     />
   );
@@ -136,10 +150,22 @@ function CalibrationForm({ device }: { device: Device }) {
           control={form.control}
           name="calibration_notes"
           render={({ field: f }) => (
-            <TextField label="Notes" value={f.value} onChangeText={f.onChange} multiline style={styles.notes} placeholder="Reference device, conditions, who calibrated…" />
+            <TextField
+              label="Notes"
+              value={f.value}
+              onChangeText={f.onChange}
+              multiline
+              style={styles.notes}
+              placeholder="Reference device, conditions, who calibrated…"
+            />
           )}
         />
-        <Button label="Save calibration" icon="content-save-outline" loading={form.formState.isSubmitting} onPress={() => void submit()} />
+        <Button
+          label="Save calibration"
+          icon="content-save-outline"
+          loading={form.formState.isSubmitting}
+          onPress={() => void submit()}
+        />
       </Card>
     </>
   );

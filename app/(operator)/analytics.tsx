@@ -53,7 +53,10 @@ export default function AnalyticsScreen() {
       placeholderData: (prev: TrendPoint[] | undefined) => prev,
     })),
   });
-  const byParam = Object.fromEntries(PARAMETERS.map((p, i) => [p, trends[i]])) as Record<Parameter, (typeof trends)[number]>;
+  const byParam = Object.fromEntries(PARAMETERS.map((p, i) => [p, trends[i]])) as Record<
+    Parameter,
+    (typeof trends)[number]
+  >;
 
   const toggle = (p: Parameter) =>
     setHidden((prev) => {
@@ -89,7 +92,11 @@ export default function AnalyticsScreen() {
               label={t('dashboard.sections')}
               options={[
                 { id: 'all', label: t('dashboard.allSections'), level: view.summary.level },
-                ...view.views.map((v) => ({ id: v.node.device_id, label: t(`location.${v.node.node_location}`), level: v.classification.overall })),
+                ...view.views.map((v) => ({
+                  id: v.node.device_id,
+                  label: t(`location.${v.node.node_location}`),
+                  level: v.classification.overall,
+                })),
               ]}
               selected={view.nodeId}
               onSelect={view.selectNode}
@@ -126,7 +133,12 @@ export default function AnalyticsScreen() {
             <TrendCard key={p} parameter={p} period={period} query={byParam[p]} bands={bandsFor(p, view.thresholds)} />
           ))}
 
-          <Button label={t('history.eventLog')} variant="outline" icon="format-list-bulleted" onPress={() => router.push('/events')} />
+          <Button
+            label={t('history.eventLog')}
+            variant="outline"
+            icon="format-list-bulleted"
+            onPress={() => router.push('/events')}
+          />
         </>
       )}
     </SheetLayout>
@@ -157,7 +169,14 @@ function TrendCard({ parameter, period, bands, query }: TrendCardProps) {
       {query.isPending ? (
         <Skeleton height={200} />
       ) : query.error ? (
-        <EmptyState tone="error" icon="cloud-off-outline" title={t('common.errorTitle')} message={query.error.message} actionLabel={t('common.retry')} onAction={() => void query.refetch()} />
+        <EmptyState
+          tone="error"
+          icon="cloud-off-outline"
+          title={t('common.errorTitle')}
+          message={query.error.message}
+          actionLabel={t('common.retry')}
+          onAction={() => void query.refetch()}
+        />
       ) : summary.avg === null ? (
         <EmptyState icon="chart-line" title={t('history.noData')} />
       ) : (

@@ -75,7 +75,13 @@ export default function HouseFormScreen() {
       control={form.control}
       name={name}
       render={({ field, fieldState }) => (
-        <TextField label={label} value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} keyboardType="decimal-pad" />
+        <TextField
+          label={label}
+          value={field.value}
+          onChangeText={field.onChange}
+          error={fieldState.error?.message}
+          keyboardType="decimal-pad"
+        />
       )}
     />
   );
@@ -90,7 +96,14 @@ export default function HouseFormScreen() {
         <Controller
           control={form.control}
           name="name"
-          render={({ field, fieldState }) => <TextField label="Name" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} />}
+          render={({ field, fieldState }) => (
+            <TextField
+              label="Name"
+              value={field.value}
+              onChangeText={field.onChange}
+              error={fieldState.error?.message}
+            />
+          )}
         />
         {numField('length_m', 'Length (m)')}
         {numField('width_m', 'Width (m)')}
@@ -117,9 +130,16 @@ export default function HouseFormScreen() {
         <Controller
           control={form.control}
           name="location"
-          render={({ field }) => <TextField label="Location / barangay" value={field.value} onChangeText={field.onChange} />}
+          render={({ field }) => (
+            <TextField label="Location / barangay" value={field.value} onChangeText={field.onChange} />
+          )}
         />
-        <Button label="Save" icon="content-save-outline" loading={form.formState.isSubmitting} onPress={() => void submit()} />
+        <Button
+          label="Save"
+          icon="content-save-outline"
+          loading={form.formState.isSubmitting}
+          onPress={() => void submit()}
+        />
       </Card>
     </Screen>
   );

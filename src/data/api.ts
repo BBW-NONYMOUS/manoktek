@@ -59,6 +59,8 @@ export interface ManokApi {
   resetPasswordWithCode(email: string, code: string, newPassword: string): Promise<void>;
   getMyProfile(): Promise<Profile>;
   updateMyProfile(prefs: Partial<ProfilePrefs>): Promise<Profile>;
+  /** Upload a JPEG as the profile photo, or remove it with null. Needs internet. */
+  setMyAvatar(jpeg: Uint8Array | null): Promise<Profile>;
 
   // ---- operator ----------------------------------------------------------
   getHouses(): Promise<House[]>;
@@ -72,7 +74,8 @@ export interface ManokApi {
   acknowledgeAlert(id: number): Promise<void>;
   getTrends(deviceIds: string[], parameter: Parameter, period: TrendPeriod): Promise<TrendPoint[]>;
   getEventLog(filter: HistoryFilter): Promise<EventLogItem[]>;
-  registerPushToken(token: string, platform: string): Promise<void>;
+  /** Upsert this phone's token; `muted` mirrors Settings › Mute Alarm. */
+  registerPushToken(token: string, platform: string, muted?: boolean): Promise<void>;
   removePushToken(token: string): Promise<void>;
 
   // ---- admin -------------------------------------------------------------

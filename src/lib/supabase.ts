@@ -35,6 +35,7 @@ if (supabase && Platform.OS !== 'web') {
 }
 
 export function requireSupabase(): TypedSupabaseClient {
-  if (!supabase) throw new ApiError('The server is not configured. Please contact your administrator.', 'configuration');
+  if (!supabase)
+    throw new ApiError('The server is not configured. Please contact your administrator.', 'configuration');
   return supabase;
 }

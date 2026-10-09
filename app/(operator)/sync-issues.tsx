@@ -34,9 +34,13 @@ export default function SyncIssuesScreen() {
         return t('sync.kind.save_device', { name: (p.fields.device_name as string) ?? deviceName(p.id) });
       }
       case 'save_calibration':
-        return t('sync.kind.save_calibration', { name: deviceName((row.payload as OpPayloads['save_calibration']).deviceId) });
+        return t('sync.kind.save_calibration', {
+          name: deviceName((row.payload as OpPayloads['save_calibration']).deviceId),
+        });
       case 'save_thresholds':
-        return t('sync.kind.save_thresholds', { name: t(`param.${(row.payload as OpPayloads['save_thresholds']).parameter}`) });
+        return t('sync.kind.save_thresholds', {
+          name: t(`param.${(row.payload as OpPayloads['save_thresholds']).parameter}`),
+        });
       case 'send_command': {
         const p = row.payload as OpPayloads['send_command'];
         return t('sync.kind.send_command', { name: t(`controls.${p.actuator}`), state: t(`controls.${p.action}`) });

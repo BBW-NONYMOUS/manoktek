@@ -9,7 +9,11 @@ import { useT } from '@/i18n';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { makeStyles } from '@/theme';
 
-const CLASS_LABEL = { backyard: 'Backyard (1–500)', small: 'Small-scale (501–5,000)', medium: 'Medium-scale (5,001–20,000)' } as const;
+const CLASS_LABEL = {
+  backyard: 'Backyard (1–500)',
+  small: 'Small-scale (501–5,000)',
+  medium: 'Medium-scale (5,001–20,000)',
+} as const;
 
 /** Poultry houses and their ESP32 nodes: status, last seen, location and operator. */
 export default function DevicesScreen() {
@@ -37,7 +41,13 @@ export default function DevicesScreen() {
   if (error) {
     return (
       <Screen>
-        <EmptyState tone="error" title={t('common.errorTitle')} message={error.message} actionLabel={t('common.retry')} onAction={refetch} />
+        <EmptyState
+          tone="error"
+          title={t('common.errorTitle')}
+          message={error.message}
+          actionLabel={t('common.retry')}
+          onAction={refetch}
+        />
       </Screen>
     );
   }
@@ -56,10 +66,17 @@ export default function DevicesScreen() {
               <View style={styles.flex}>
                 <Text variant="heading">{h.name}</Text>
                 <Text variant="caption" color="textMuted">
-                  {CLASS_LABEL[h.classification]} · {h.length_m} × {h.width_m} m = {h.floor_area_m2} m² · {h.chick_count.toLocaleString()} chicks
+                  {CLASS_LABEL[h.classification]} · {h.length_m} × {h.width_m} m = {h.floor_area_m2} m² ·{' '}
+                  {h.chick_count.toLocaleString()} chicks
                 </Text>
               </View>
-              <Button label={t('common.edit')} variant="ghost" compact icon="pencil-outline" onPress={() => router.push({ pathname: '/house-form', params: { id: h.id } })} />
+              <Button
+                label={t('common.edit')}
+                variant="ghost"
+                compact
+                icon="pencil-outline"
+                onPress={() => router.push({ pathname: '/house-form', params: { id: h.id } })}
+              />
             </View>
             {nodes.map((d) => (
               <ListRow
@@ -72,7 +89,13 @@ export default function DevicesScreen() {
               />
             ))}
             <View style={styles.addRow}>
-              <Button label="Add sensor node" variant="secondary" icon="plus" compact onPress={() => router.push({ pathname: '/device-form', params: { houseId: h.id } })} />
+              <Button
+                label="Add sensor node"
+                variant="secondary"
+                icon="plus"
+                compact
+                onPress={() => router.push({ pathname: '/device-form', params: { houseId: h.id } })}
+              />
             </View>
           </Card>
         );

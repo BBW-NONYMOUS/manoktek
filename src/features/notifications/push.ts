@@ -30,6 +30,9 @@ function notifications(): NotificationsModule {
  *   critical       — High / Critical risk: max importance, sound, vibration
  *   warnings       — Moderate risk: default importance
  *   device-status  — offline sensors, failed commands: low importance
+ *   critical-silent, warnings-silent — the same without sound, used while
+ *                    Settings › Mute Alarm is on (Android fixes a channel's
+ *                    sound when it is created, so muting needs its own channel)
  * Channel ids must match `channelFor()` in supabase/functions/send-push.
  */
 export async function setupNotificationChannels() {
@@ -44,10 +47,10 @@ export async function setupNotificationChannels() {
     },
   });
   if (Platform.OS !== 'android') return;
+  // Omit sound to use Android's system default; SDK 58 validates strings as custom files.
   await Notifications.setNotificationChannelAsync('critical', {
     name: t('push.channels.critical'),
     importance: Notifications.AndroidImportance.MAX,
-    sound: 'default',
     vibrationPattern: [0, 400, 200, 400],
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     bypassDnd: false,
@@ -55,11 +58,23 @@ export async function setupNotificationChannels() {
   await Notifications.setNotificationChannelAsync('warnings', {
     name: t('push.channels.warnings'),
     importance: Notifications.AndroidImportance.DEFAULT,
-    sound: 'default',
   });
   await Notifications.setNotificationChannelAsync('device-status', {
     name: t('push.channels.device'),
     importance: Notifications.AndroidImportance.LOW,
+  });
+  await Notifications.setNotificationChannelAsync('critical-silent', {
+    name: t('push.channels.criticalSilent'),
+    importance: Notifications.AndroidImportance.MAX,
+    sound: null,
+    vibrationPattern: [0, 400, 200, 400],
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    bypassDnd: false,
+  });
+  await Notifications.setNotificationChannelAsync('warnings-silent', {
+    name: t('push.channels.warningsSilent'),
+    importance: Notifications.AndroidImportance.DEFAULT,
+    sound: null,
   });
 }
 
@@ -89,13 +104,25 @@ export async function registerForPush(): Promise<string | null> {
       return null;
     }
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    await api.registerPushToken(token, Platform.OS);
+    await api.registerPushToken(token, Platform.OS, usePreferences.getState().muteAlarm);
     registeredToken = token;
     return token;
   } catch (err) {
     console.warn('Push registration failed', err);
     return null;
   }
+}
+
+/**
+ * Tell the server this phone's Mute Alarm changed, so pushes received while
+ * the app is closed are silent too. If it fails (no internet), the next app
+ * start re-sends it through registerForPush().
+ */
+export async function syncPushMute(muted: boolean) {
+  if (!registeredToken) return;
+  await api
+    .registerPushToken(registeredToken, Platform.OS, muted)
+    .catch((err) => console.warn('Push mute sync failed', err));
 }
 
 /** Forget this phone's token on logout so the next user does not get our alerts. */

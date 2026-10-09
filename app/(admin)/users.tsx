@@ -18,7 +18,13 @@ export default function UsersScreen() {
       {profiles.isPending ? (
         <ListSkeleton />
       ) : profiles.error ? (
-        <EmptyState tone="error" title={t('common.errorTitle')} message={profiles.error.message} actionLabel={t('common.retry')} onAction={() => profiles.refetch()} />
+        <EmptyState
+          tone="error"
+          title={t('common.errorTitle')}
+          message={profiles.error.message}
+          actionLabel={t('common.retry')}
+          onAction={() => profiles.refetch()}
+        />
       ) : (
         <View style={styles.list}>
           {(profiles.data ?? []).map((p) => (
@@ -30,7 +36,12 @@ export default function UsersScreen() {
               iconColor={p.is_active ? colors.primary : colors.textMuted}
               onPress={() => router.push({ pathname: '/user-form', params: { id: p.id } })}
               right={
-                <View style={[styles.status, { backgroundColor: p.is_active ? colors.status.online.bg : colors.status.offline.bg }]}>
+                <View
+                  style={[
+                    styles.status,
+                    { backgroundColor: p.is_active ? colors.status.online.bg : colors.status.offline.bg },
+                  ]}
+                >
                   <Text variant="label" color={p.is_active ? colors.status.online.fg : colors.status.offline.fg}>
                     {p.is_active ? 'Active' : 'Deactivated'}
                   </Text>

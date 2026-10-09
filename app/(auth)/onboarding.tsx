@@ -1,6 +1,14 @@
 import { Redirect, router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Logo, Text } from '@/components';
@@ -30,13 +38,20 @@ export default function OnboardingScreen() {
   };
   const finish = () => router.replace('/welcome');
   const next = () => (index < SLIDES.length - 1 ? goTo(index + 1) : finish());
-  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
+  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
 
   return (
     <View style={[styles.fill, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.topBar}>
         {index > 0 ? (
-          <Pressable onPress={() => goTo(index - 1)} accessibilityRole="button" accessibilityLabel={t('onboarding.back')} hitSlop={12} style={styles.back}>
+          <Pressable
+            onPress={() => goTo(index - 1)}
+            accessibilityRole="button"
+            accessibilityLabel={t('onboarding.back')}
+            hitSlop={12}
+            style={styles.back}
+          >
             <Icon name="arrow-left" size={26} color={colors.text} />
           </Pressable>
         ) : null}
@@ -68,13 +83,23 @@ export default function OnboardingScreen() {
         <Pressable onPress={finish} accessibilityRole="button" hitSlop={12} style={styles.navButton}>
           <Text style={styles.navText}>{t('onboarding.skip')}</Text>
         </Pressable>
-        <Pressable onPress={next} accessibilityRole="button" accessibilityLabel={t('onboarding.next')} hitSlop={12} style={[styles.navButton, styles.nextButton]}>
+        <Pressable
+          onPress={next}
+          accessibilityRole="button"
+          accessibilityLabel={t('onboarding.next')}
+          hitSlop={12}
+          style={[styles.navButton, styles.nextButton]}
+        >
           <Text style={styles.navText}>{t('onboarding.next')}</Text>
           <Icon name="arrow-right" size={26} color={colors.accent} />
         </Pressable>
       </View>
 
-      <View style={styles.dots} accessible accessibilityLabel={t('onboarding.step', { n: index + 1, total: SLIDES.length })}>
+      <View
+        style={styles.dots}
+        accessible
+        accessibilityLabel={t('onboarding.step', { n: index + 1, total: SLIDES.length })}
+      >
         {SLIDES.map((s, i) => (
           <View key={s} style={[styles.dot, { backgroundColor: i === index ? colors.accent : colors.toggle.off }]} />
         ))}
@@ -91,7 +116,12 @@ const useStyles = makeStyles((t) =>
     slide: { alignItems: 'center', paddingTop: t.spacing.xl },
     title: { marginTop: t.spacing.xs, paddingHorizontal: t.spacing.lg },
     body: { textAlign: 'justify', marginTop: t.spacing.lg, paddingHorizontal: 28, maxWidth: 420 },
-    nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: t.spacing.lg },
+    nav: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: t.spacing.lg,
+    },
     navButton: { minHeight: t.touchTarget, flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs },
     nextButton: { justifyContent: 'flex-end' },
     navText: { fontFamily: fonts.sansBoldItalic, fontSize: 24, lineHeight: 32, color: t.colors.accent },

@@ -12,7 +12,12 @@ interface SegmentedControlProps<T extends string> {
 }
 
 /** Figma Recent / Week / Month / Year switcher: peach pill track, white pill for the selected item. */
-export function SegmentedControl<T extends string>({ options, value, onChange, accessibilityLabel }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+  accessibilityLabel,
+}: SegmentedControlProps<T>) {
   const styles = useStyles();
   return (
     <View style={styles.wrap} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>

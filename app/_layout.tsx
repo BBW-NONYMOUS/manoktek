@@ -11,7 +11,12 @@ import { OpenSans_700Bold } from '@expo-google-fonts/open-sans/700Bold';
 import { OpenSans_700Bold_Italic } from '@expo-google-fonts/open-sans/700Bold_Italic';
 import { RobotoSlab_600SemiBold } from '@expo-google-fonts/roboto-slab/600SemiBold';
 import { RobotoSlab_700Bold } from '@expo-google-fonts/roboto-slab/700Bold';
-import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider, type Theme as NavTheme } from 'expo-router/react-navigation';
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider as NavThemeProvider,
+  type Theme as NavTheme,
+} from 'expo-router/react-navigation';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';

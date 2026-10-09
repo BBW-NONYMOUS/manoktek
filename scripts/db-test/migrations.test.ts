@@ -1,0 +1,437 @@
+/**
+ * Runs every Supabase migration + seed in a real Postgres (PGlite, in-process)
+ * and checks the server rules the app depends on — especially offline sync.
+ *
+ *   npm run test:db
+ *
+ * Only Supabase's platform pieces are stubbed (auth schema, roles, Vault,
+ * pg_net, pg_cron, the realtime publication); tables, triggers, functions,
+ * grants and RLS are the real migration SQL.
+ */
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+
+const ROOT = join(__dirname, '..', '..', 'supabase');
+
+const PLATFORM_STUBS = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(),
+    email text,
+    raw_user_meta_data jsonb not null default '{}',
+    raw_app_meta_data jsonb not null default '{}'
+  );
+  create function auth.uid() returns uuid language sql stable
+    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create schema extensions;
+  create schema vault;
+  create table vault.decrypted_secrets (name text, decrypted_secret text);
+  create schema net;
+  create function net.http_post(url text, headers jsonb, body jsonb) returns bigint language sql as $$ select 1::bigint $$;
+  create schema cron;
+  create function cron.schedule(name text, schedule text, command text) returns bigint language sql as $$ select 1::bigint $$;
+  create publication supabase_realtime;
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text not null, public boolean default false,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text not null,
+    owner uuid default auth.uid(),
+    unique (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable
+    as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant usage on schema storage to authenticated, service_role;
+  grant all on storage.objects to authenticated, service_role;
+  grant select on storage.buckets to authenticated, service_role;
+  grant usage on schema public, auth, extensions to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+`;
+
+/** Extensions Supabase provides; stubbed above. */
+const stripPlatformExtensions = (sql: string) =>
+  sql.replace(/create extension if not exists (pg_cron|pg_net);/g, '-- (stubbed in test)');
+
+let db: PGlite;
+
+/** Run statements as a signed-in app user (RLS + grants apply), or as the service role. */
+async function as<T = Record<string, unknown>>(
+  userId: string | 'service',
+  sql: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  await db.exec('begin');
+  try {
+    if (userId === 'service') await db.exec('set local role service_role');
+    else {
+      await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId]);
+      await db.exec('set local role authenticated');
+    }
+    const res = await db.query<T>(sql, params);
+    await db.exec('commit');
+    return res.rows;
+  } catch (e) {
+    await db.exec('rollback');
+    throw e;
+  }
+}
+
+async function rejectsWith(promise: Promise<unknown>, code: string, message?: RegExp) {
+  await assert.rejects(promise, (e: { code?: string; message?: string }) => {
+    assert.equal(e.code, code, `expected SQLSTATE ${code}, got ${e.code}: ${e.message}`);
+    if (message) assert.match(e.message ?? '', message);
+    return true;
+  });
+}
+
+const one = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+  (await db.query<T>(sql, params)).rows[0];
+
+let admin: string;
+let operator: string;
+let stranger: string;
+let house: string;
+let device: string;
+
+before(async () => {
+  db = await PGlite.create({ extensions: { pgcrypto } });
+  await db.exec(PLATFORM_STUBS);
+  const migrations = readdirSync(join(ROOT, 'migrations'))
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const file of migrations) {
+    try {
+      await db.exec(stripPlatformExtensions(readFileSync(join(ROOT, 'migrations', file), 'utf8')));
+    } catch (e) {
+      throw new Error(`Migration ${file} failed: ${(e as Error).message}`);
+    }
+  }
+  await db.exec(readFileSync(join(ROOT, 'seed.sql'), 'utf8'));
+
+  const newUser = async (email: string, role: string) =>
+    (
+      await one<{ id: string }>(`insert into auth.users (email, raw_app_meta_data) values ($1, $2) returning id`, [
+        email,
+        { role },
+      ])
+    ).id;
+  admin = await newUser('admin@farm.ph', 'admin');
+  operator = await newUser('ana@farm.ph', 'operator');
+  stranger = await newUser('ben@farm.ph', 'operator');
+
+  house = (
+    await one<{ id: string }>(
+      `insert into poultry_houses (name, classification, length_m, width_m) values ('Bahay 1', 'small', 10, 5) returning id`,
+    )
+  ).id;
+  device = (
+    await one<{ id: string }>(
+      `insert into devices (device_name, house_id, assigned_user_id, status, last_seen) values ('node-1', $1, $2, 'online', now()) returning id`,
+      [house, operator],
+    )
+  ).id;
+});
+
+after(async () => {
+  await db?.close();
+});
+
+describe('migrations', () => {
+  it('apply in order with the seed, creating profiles from auth users', async () => {
+    const roles = await db.query<{ role: string }>(`select role from profiles order by email`);
+    assert.deepEqual(
+      roles.rows.map((r) => r.role),
+      ['admin', 'operator', 'operator'],
+    );
+    assert.equal((await one<{ n: number }>(`select count(*)::int as n from thresholds`)).n, 13);
+    assert.equal((await one<{ m: number }>(`select offline_command_max_minutes as m from alert_settings`)).m, 10);
+  });
+});
+
+describe('offline fan/lamp commands', () => {
+  const insert = (userId: string, queuedAgo: string | null, clientId: string | null = null) =>
+    as(
+      userId,
+      `insert into actuator_commands (device_id, actuator_type, action, client_id, client_queued_at)
+       values ($1, 'exhaust_fan', 'on', $2, case when $3::interval is null then null else now() - $3::interval end)
+       returning id, status, client_id, requested_by`,
+      [device, clientId, queuedAgo],
+    );
+
+  it('a command queued 1 minute ago is accepted and stamped by the server', async () => {
+    const [row] = await insert(operator, '1 minute', '11111111-1111-1111-1111-111111111111');
+    assert.equal(row.status, 'pending');
+    assert.equal(row.requested_by, operator);
+    assert.equal(row.client_id, '11111111-1111-1111-1111-111111111111');
+  });
+
+  it('the same client_id twice is a duplicate, never a second command', async () => {
+    await rejectsWith(insert(operator, '1 minute', '11111111-1111-1111-1111-111111111111'), '23505', /client_id/);
+  });
+
+  it('a command that waited longer than the limit is refused (MTEXP)', async () => {
+    await rejectsWith(insert(operator, '11 minutes'), 'MTEXP', /more than 10 minutes/);
+  });
+
+  it('a phone clock far in the future is refused (MTEXP)', async () => {
+    await rejectsWith(insert(operator, '-10 minutes'), 'MTEXP', /clock/);
+  });
+
+  it('the limit follows the admin setting', async () => {
+    await db.query(`update alert_settings set offline_command_max_minutes = 30`);
+    await insert(operator, '20 minutes');
+    await db.query(`update alert_settings set offline_command_max_minutes = 10`);
+  });
+
+  it('online commands (no client time) still work', async () => {
+    const [row] = await insert(operator, null);
+    assert.equal(row.status, 'pending');
+  });
+
+  it('a newer command replaces the pending one, and that change moves updated_at', async () => {
+    const before = await db.query<{ id: number; updated_at: string }>(
+      `select id, updated_at from actuator_commands where device_id = $1 and status = 'pending'`,
+      [device],
+    );
+    await insert(operator, null);
+    const old = await one<{ status: string; updated_at: string }>(
+      `select status, updated_at from actuator_commands where id = $1`,
+      [before.rows[0].id],
+    );
+    assert.equal(old.status, 'expired');
+    assert.ok(new Date(old.updated_at) > new Date(before.rows[0].updated_at));
+  });
+
+  it('an offline sensor still refuses remote control', async () => {
+    await db.query(`update devices set status = 'offline' where id = $1`, [device]);
+    await rejectsWith(insert(operator, null), 'P0001', /offline/);
+    await db.query(`update devices set status = 'online' where id = $1`, [device]);
+  });
+
+  it('only the assigned operator may send commands (RLS)', async () => {
+    await rejectsWith(insert(stranger, null), '42501');
+  });
+});
+
+describe('conflict detection versions', () => {
+  it("heartbeats do not change a device's config version; admin edits do", async () => {
+    const v0 = (await one<{ v: string }>(`select config_updated_at::text as v from devices where id = $1`, [device])).v;
+    await db.query(`update devices set last_seen = now(), status = 'online', firmware_version = '1.2' where id = $1`, [
+      device,
+    ]);
+    const v1 = (await one<{ v: string }>(`select config_updated_at::text as v from devices where id = $1`, [device])).v;
+    assert.equal(v1, v0);
+    await as(admin, `update devices set device_name = 'node-1b' where id = $1`, [device]);
+    const v2 = (await one<{ v: string }>(`select config_updated_at::text as v from devices where id = $1`, [device])).v;
+    assert.notEqual(v2, v0);
+  });
+
+  it('an edit based on an old house version changes nothing (the app then reports a conflict)', async () => {
+    const v0 = (await one<{ v: string }>(`select updated_at::text as v from poultry_houses where id = $1`, [house])).v;
+    const first = await as(
+      admin,
+      `update poultry_houses set chick_count = 900 where id = $1 and updated_at = $2::timestamptz returning updated_at`,
+      [house, v0],
+    );
+    assert.equal(first.length, 1);
+    const stale = await as(
+      admin,
+      `update poultry_houses set chick_count = 950 where id = $1 and updated_at = $2::timestamptz returning id`,
+      [house, v0],
+    );
+    assert.equal(stale.length, 0);
+  });
+
+  it('a house created offline keeps the id the phone generated', async () => {
+    const id = '22222222-2222-2222-2222-222222222222';
+    await as(
+      admin,
+      `insert into poultry_houses (id, name, classification, length_m, width_m) values ($1, 'Offline house', 'backyard', 4, 3)`,
+      [id],
+    );
+    await rejectsWith(
+      as(
+        admin,
+        `insert into poultry_houses (id, name, classification, length_m, width_m) values ($1, 'Offline house', 'backyard', 4, 3)`,
+        [id],
+      ),
+      '23505',
+      /poultry_houses_pkey/,
+    );
+  });
+
+  it('acknowledging an alert moves its updated_at, so phones download the change', async () => {
+    const [alert] = await as<{ id: number; updated_at: string }>(
+      'service',
+      `insert into alerts (device_id, user_id, alert_type, risk_level, message) values ($1, $2, 'device', 'moderate', 'Sensor offline') returning id, updated_at::text`,
+      [device, operator],
+    );
+    const [acked] = await as<{ status: string; acknowledged_by: string; updated_at: string }>(
+      operator,
+      `update alerts set status = 'acknowledged' where id = $1 returning status, acknowledged_by, updated_at::text`,
+      [alert.id],
+    );
+    assert.equal(acked.status, 'acknowledged');
+    assert.equal(acked.acknowledged_by, operator);
+    assert.notEqual(acked.updated_at, alert.updated_at);
+  });
+});
+
+describe('replace_thresholds with a version check', () => {
+  const bands = JSON.stringify([
+    { risk_level: 'low', min_value: null, max_value: 15 },
+    { risk_level: 'moderate', min_value: 15, max_value: 25 },
+    { risk_level: 'high', min_value: 25, max_value: null },
+  ]);
+  const version = async () =>
+    (await one<{ v: string }>(`select max(updated_at)::text as v from thresholds where parameter = 'ammonia'`)).v;
+
+  it('saves when the version matches', async () => {
+    const rows = await as(admin, `select * from replace_thresholds('ammonia', $1::jsonb, $2::timestamptz)`, [
+      bands,
+      await version(),
+    ]);
+    assert.equal(rows.length, 3);
+  });
+
+  it('refuses a stale version (MTCNF) and leaves the ranges alone', async () => {
+    const before = await version();
+    await rejectsWith(
+      as(admin, `select * from replace_thresholds('ammonia', $1::jsonb, '2000-01-01')`, [bands]),
+      'MTCNF',
+    );
+    assert.equal(await version(), before);
+  });
+
+  it('without a version (web app) it behaves as before', async () => {
+    const rows = await as(admin, `select * from replace_thresholds('ammonia', $1::jsonb)`, [bands]);
+    assert.equal(rows.length, 3);
+  });
+
+  it('operators cannot change thresholds', async () => {
+    await rejectsWith(as(operator, `select * from replace_thresholds('ammonia', $1::jsonb)`, [bands]), '42501');
+  });
+
+  it('still validates the ranges', async () => {
+    const gap = JSON.stringify([
+      { risk_level: 'low', min_value: null, max_value: 10 },
+      { risk_level: 'high', min_value: 12, max_value: null },
+    ]);
+    await rejectsWith(as(admin, `select * from replace_thresholds('ammonia', $1::jsonb)`, [gap]), '22023', /connect/);
+  });
+});
+
+describe('what each user can download (RLS)', () => {
+  it('operators see only their own devices; admins see all', async () => {
+    assert.equal((await as(operator, `select id from devices`)).length, 1);
+    assert.equal((await as(stranger, `select id from devices`)).length, 0);
+    assert.equal((await as(admin, `select id from devices`)).length, 1);
+  });
+
+  it('the offline profile snapshot is only the own row for operators', async () => {
+    const rows = await as<{ id: string }>(operator, `select id from profiles`);
+    assert.deepEqual(
+      rows.map((r) => r.id),
+      [operator],
+    );
+  });
+
+  it('the sync cursor columns exist and are readable', async () => {
+    for (const [table, column] of [
+      ['dht22_readings', 'received_at'],
+      ['ammonia_readings', 'received_at'],
+      ['alerts', 'updated_at'],
+      ['actuator_logs', 'updated_at'],
+      ['device_events', 'updated_at'],
+      ['actuator_commands', 'updated_at'],
+    ]) {
+      await as(operator, `select ${column} from ${table} order by ${column} limit 1`);
+    }
+    await as(operator, `select device_id from latest_node_status`);
+  });
+});
+
+describe('push tokens and Mute Alarm', () => {
+  it('a phone can register its token and turn mute on and off', async () => {
+    await as(operator, `select public.register_push_token('ExponentPushToken[mute-test]', 'android')`);
+    const muted = async () =>
+      (
+        await as<{ muted: boolean }>(
+          operator,
+          `select muted from push_tokens where expo_push_token = 'ExponentPushToken[mute-test]'`,
+        )
+      )[0].muted;
+    assert.equal(await muted(), false);
+    await as(operator, `select public.register_push_token('ExponentPushToken[mute-test]', 'android', true)`);
+    assert.equal(await muted(), true);
+    await as(operator, `select public.register_push_token('ExponentPushToken[mute-test]', 'android', false)`);
+    assert.equal(await muted(), false);
+  });
+
+  it('a shared phone moves to whoever signs in, with their mute choice', async () => {
+    await as(admin, `select public.register_push_token('ExponentPushToken[mute-test]', 'android', true)`);
+    const row = await one<{ user_id: string; muted: boolean }>(
+      `select user_id, muted from push_tokens where expo_push_token = 'ExponentPushToken[mute-test]'`,
+    );
+    assert.deepEqual(row, { user_id: admin, muted: true });
+    assert.equal(
+      (await as(operator, `select id from push_tokens where expo_push_token = 'ExponentPushToken[mute-test]'`)).length,
+      0,
+    );
+  });
+});
+
+describe('profile photos', () => {
+  const upload = (userId: string, name: string) =>
+    as(userId, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [name]);
+
+  it('the avatars bucket is public and only takes small images', async () => {
+    const b = await one<{ public: boolean; file_size_limit: number; allowed_mime_types: string[] }>(
+      `select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'avatars'`,
+    );
+    assert.equal(b.public, true);
+    assert.equal(Number(b.file_size_limit), 2097152);
+    assert.deepEqual(b.allowed_mime_types, ['image/jpeg', 'image/png', 'image/webp']);
+  });
+
+  it('a user uploads into their own folder and sets it as their photo', async () => {
+    await upload(operator, `${operator}/avatar-1.jpg`);
+    const [p] = await as<{ avatar_path: string }>(operator, `select avatar_path from public.set_my_avatar($1)`, [
+      `${operator}/avatar-1.jpg`,
+    ]);
+    assert.equal(p.avatar_path, `${operator}/avatar-1.jpg`);
+    const [cleared] = await as<{ avatar_path: string | null }>(
+      operator,
+      `select avatar_path from public.set_my_avatar(null)`,
+    );
+    assert.equal(cleared.avatar_path, null);
+  });
+
+  it("nobody can upload into someone else's folder", async () => {
+    await rejectsWith(upload(stranger, `${operator}/sneaky.jpg`), '42501');
+  });
+
+  it("a profile cannot point at someone else's photo, a missing file, or be written directly", async () => {
+    await rejectsWith(as(stranger, `select public.set_my_avatar($1)`, [`${operator}/avatar-1.jpg`]), '42501');
+    await rejectsWith(as(operator, `select public.set_my_avatar($1)`, [`${operator}/never-uploaded.jpg`]), 'P0002');
+    await rejectsWith(
+      as(operator, `update profiles set avatar_path = 'https://evil.example/x.png' where id = auth.uid()`),
+      '42501',
+    );
+  });
+});

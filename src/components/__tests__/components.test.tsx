@@ -39,7 +39,14 @@ describe('ParameterCard', () => {
 
   it('uses plain language for the condition', () => {
     render(
-      <ParameterCard parameter="temperature" value={36.2} level="high" direction="high" safeRange="28–32 °C" updatedText="Updated 1 min ago" />,
+      <ParameterCard
+        parameter="temperature"
+        value={36.2}
+        level="high"
+        direction="high"
+        safeRange="28–32 °C"
+        updatedText="Updated 1 min ago"
+      />,
     );
     expect(screen.getByText('36.2')).toBeTruthy();
     expect(screen.getByText('Too hot')).toBeTruthy();
@@ -49,7 +56,14 @@ describe('ParameterCard', () => {
 describe('ActuatorToggle', () => {
   it('requests the opposite state when pressed', () => {
     const onRequestChange = jest.fn();
-    render(<ActuatorToggle type="exhaust_fan" state="off" sourceText="Automatic · 2:30 PM" onRequestChange={onRequestChange} />);
+    render(
+      <ActuatorToggle
+        type="exhaust_fan"
+        state="off"
+        sourceText="Automatic · 2:30 PM"
+        onRequestChange={onRequestChange}
+      />,
+    );
     fireEvent.press(screen.getByRole('switch'));
     expect(onRequestChange).toHaveBeenCalledWith('on');
   });
@@ -71,7 +85,15 @@ describe('ActuatorToggle', () => {
   });
 
   it('shows pending feedback while the device has not confirmed', () => {
-    render(<ActuatorToggle type="led_light" state="off" sourceText="—" feedback={{ status: 'pending' }} onRequestChange={jest.fn()} />);
+    render(
+      <ActuatorToggle
+        type="led_light"
+        state="off"
+        sourceText="—"
+        feedback={{ status: 'pending' }}
+        onRequestChange={jest.fn()}
+      />,
+    );
     expect(screen.getByText('Sending to the sensor…')).toBeTruthy();
   });
 });

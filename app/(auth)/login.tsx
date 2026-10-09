@@ -75,7 +75,12 @@ export default function LoginScreen() {
           <View style={[styles.signUpBar, { paddingBottom: insets.bottom + 48 }]}>
             <Text variant="button" align="center">
               {t('login.noAccount')}{' '}
-              <Text variant="button" style={styles.signUpLink} onPress={() => router.push('/sign-up')} accessibilityRole="link">
+              <Text
+                variant="button"
+                style={styles.signUpLink}
+                onPress={() => router.push('/sign-up')}
+                accessibilityRole="link"
+              >
                 {t('login.signUp')}
               </Text>
             </Text>
@@ -147,7 +152,12 @@ export default function LoginScreen() {
         </View>
 
         <View style={styles.actions}>
-          <Button label={formState.isSubmitting ? t('auth.signingIn') : t('auth.signIn')} variant="secondary" loading={formState.isSubmitting} onPress={() => void submit()} />
+          <Button
+            label={formState.isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
+            variant="secondary"
+            loading={formState.isSubmitting}
+            onPress={() => void submit()}
+          />
           <Button
             label={t('login.google')}
             variant="secondary"
@@ -164,14 +174,18 @@ export default function LoginScreen() {
             </Pressable>
           </Link>
           {remembered ? (
-            <Pressable onPress={() => usePreferences.getState().setLastAccount(null)} accessibilityRole="button" hitSlop={8} style={styles.linkHit}>
+            <Pressable
+              onPress={() => usePreferences.getState().setLastAccount(null)}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.linkHit}
+            >
               <Text variant="label" color="link" style={styles.underline}>
                 {t('login.notYou')}
               </Text>
             </Pressable>
           ) : null}
         </View>
-
       </SheetLayout>
     </KeyboardAvoidingView>
   );

@@ -1,7 +1,8 @@
 import type { EventLogItem } from '@/data';
 import { dayKey, formatDayLabel } from '@/lib/format';
 
-export type EventListItem = { kind: 'header'; key: string; label: string } | { kind: 'event'; key: string; item: EventLogItem };
+export type EventListItem =
+  { kind: 'header'; key: string; label: string } | { kind: 'event'; key: string; item: EventLogItem };
 
 export function groupEventsByDay(items: EventLogItem[], now = Date.now()): EventListItem[] {
   const out: EventListItem[] = [];

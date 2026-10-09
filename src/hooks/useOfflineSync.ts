@@ -18,7 +18,7 @@ export function useOfflineSync(userId: string | null) {
 
   useEffect(() => {
     if (!offlineSupported || !userId) return;
-    void syncEngine.start(userId);
+    syncEngine.start(userId).catch(() => undefined); // retried on the next sign-in or app start
 
     const offChange = syncEngine.onChange((tables) => {
       for (const tbl of tables) {

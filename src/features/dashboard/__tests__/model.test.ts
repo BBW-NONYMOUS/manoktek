@@ -40,7 +40,10 @@ describe('deviceHealth', () => {
   it('reports syncing right after a reconnection', () => {
     expect(deviceHealth(node({ last_event_type: 'reconnected', last_event_at: recent }), NOW)).toBe('syncing');
     expect(
-      deviceHealth(node({ last_event_type: 'reconnected', last_event_at: new Date(NOW - 3600_000).toISOString() }), NOW),
+      deviceHealth(
+        node({ last_event_type: 'reconnected', last_event_at: new Date(NOW - 3600_000).toISOString() }),
+        NOW,
+      ),
     ).toBe('online');
   });
 });
@@ -66,7 +69,9 @@ describe('house summary', () => {
 
   it('flags stale readings', () => {
     const old = new Date(NOW - 60 * 60_000).toISOString();
-    expect(toNodeView(node({ dht_recorded_at: old, ammonia_recorded_at: old }), DEFAULT_THRESHOLDS, NOW).stale).toBe(true);
+    expect(toNodeView(node({ dht_recorded_at: old, ammonia_recorded_at: old }), DEFAULT_THRESHOLDS, NOW).stale).toBe(
+      true,
+    );
     expect(views[0].stale).toBe(false);
   });
 });

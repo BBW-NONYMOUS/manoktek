@@ -60,6 +60,8 @@ export type ProfileRow = {
   notify_moderate: boolean;
   notify_device: boolean;
   language: string;
+  /** Object path in the `avatars` Storage bucket; set via set_my_avatar() */
+  avatar_path: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -206,6 +208,8 @@ export type PushTokenRow = {
   user_id: string;
   expo_push_token: string;
   platform: string;
+  /** This phone's Settings › Mute Alarm: pushes use the silent channels */
+  muted: boolean;
   updated_at: string;
 };
 
@@ -270,10 +274,7 @@ export type Database = {
   public: {
     Tables: {
       profiles: Table<ProfileRow, 'id' | 'username' | 'email'>;
-      poultry_houses: Table<
-        HouseRow,
-        'name' | 'classification' | 'length_m' | 'width_m'
-      >;
+      poultry_houses: Table<HouseRow, 'name' | 'classification' | 'length_m' | 'width_m'>;
       devices: Table<
         DeviceRow,
         'device_name' | 'house_id',
@@ -320,7 +321,8 @@ export type Database = {
         Returns: ThresholdRow[];
       };
       rotate_device_key: { Args: { p_device_id: string }; Returns: string };
-      register_push_token: { Args: { p_token: string; p_platform: string }; Returns: undefined };
+      set_my_avatar: { Args: { p_path: string | null }; Returns: ProfileRow };
+      register_push_token: { Args: { p_token: string; p_platform: string; p_muted?: boolean }; Returns: undefined };
       classify_value: {
         Args: { p_parameter: Enums['parameter_type']; p_value: number };
         Returns: Enums['risk_level'];

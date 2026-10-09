@@ -40,7 +40,11 @@ export default function SystemHistoryScreen() {
     queryFn: async (): Promise<Row[]> => {
       switch (tab) {
         case 'transmissions':
-          return (await api.getTransmissions(filter)).map((tx) => ({ kind: 'tx', key: `${tx.device_id}${tx.recorded_at}`, tx }));
+          return (await api.getTransmissions(filter)).map((tx) => ({
+            kind: 'tx',
+            key: `${tx.device_id}${tx.recorded_at}`,
+            tx,
+          }));
         case 'events':
           return (await api.getDeviceEvents(filter)).map((e) => ({
             kind: 'event',
@@ -63,7 +67,13 @@ export default function SystemHistoryScreen() {
     },
   });
 
-  const names = useMemo(() => new Map((devices.data ?? []).map((d: Device) => [d.id, `${d.device_name} · ${t(`location.${d.node_location}`)}`])), [devices.data, t]);
+  const names = useMemo(
+    () =>
+      new Map(
+        (devices.data ?? []).map((d: Device) => [d.id, `${d.device_name} · ${t(`location.${d.node_location}`)}`]),
+      ),
+    [devices.data, t],
+  );
 
   const header = (
     <View style={styles.filters}>
@@ -86,14 +96,17 @@ export default function SystemHistoryScreen() {
       />
       <ChoiceChips
         label="Device"
-        options={[{ value: 'all', label: 'All devices' }, ...(devices.data ?? []).map((d) => ({ value: d.id, label: d.device_name }))]}
+        options={[
+          { value: 'all', label: 'All devices' },
+          ...(devices.data ?? []).map((d) => ({ value: d.id, label: d.device_name })),
+        ]}
         value={deviceId}
         onChange={setDeviceId}
       />
       {tab === 'transmissions' ? (
         <Text variant="caption" color="textMuted">
-          Shows every 5-minute record including Incomplete (fewer than 24/30 valid samples) and Invalid ones, which are excluded from
-          risk and trends. Latest 500.
+          Shows every 5-minute record including Incomplete (fewer than 24/30 valid samples) and Invalid ones, which are
+          excluded from risk and trends. Latest 500.
         </Text>
       ) : null}
     </View>
@@ -106,9 +119,19 @@ export default function SystemHistoryScreen() {
         keyExtractor={(r) => r.key}
         getItemType={(r) => r.kind}
         ListHeaderComponent={header}
-        refreshControl={<RefreshControl refreshing={data.isRefetching} onRefresh={() => void data.refetch()} colors={[colors.primary]} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={data.isRefetching}
+            onRefresh={() => void data.refetch()}
+            colors={[colors.primary]}
+          />
+        }
         renderItem={({ item }) =>
-          item.kind === 'tx' ? <TxRow tx={item.tx} name={names.get(item.tx.device_id)} /> : <EventRow item={item.item} where={names.get(item.item.deviceId)} />
+          item.kind === 'tx' ? (
+            <TxRow tx={item.tx} name={names.get(item.tx.device_id)} />
+          ) : (
+            <EventRow item={item.item} where={names.get(item.item.deviceId)} />
+          )
         }
         ListEmptyComponent={
           data.isPending ? (
@@ -116,7 +139,13 @@ export default function SystemHistoryScreen() {
               <ListSkeleton />
             </View>
           ) : data.error ? (
-            <EmptyState tone="error" title={t('common.errorTitle')} message={data.error.message} actionLabel={t('common.retry')} onAction={() => data.refetch()} />
+            <EmptyState
+              tone="error"
+              title={t('common.errorTitle')}
+              message={data.error.message}
+              actionLabel={t('common.retry')}
+              onAction={() => data.refetch()}
+            />
           ) : (
             <EmptyState icon="database-off-outline" title="No records in this period" />
           )

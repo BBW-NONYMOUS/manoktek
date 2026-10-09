@@ -48,8 +48,7 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   // A new app version may change data shapes — start from a clean cache.
   buster: Constants.expoConfig?.version ?? '',
   dehydrateOptions: {
-    shouldDehydrateQuery: (query: Query) =>
-      query.state.status === 'success' && persistable(query.queryKey),
+    shouldDehydrateQuery: (query: Query) => query.state.status === 'success' && persistable(query.queryKey),
     // Never replay a fan/lamp command typed hours ago after a restart.
     shouldDehydrateMutation: () => false,
   },

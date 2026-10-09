@@ -70,7 +70,14 @@ export interface Palette {
     fault: RiskColors;
     syncing: RiskColors;
   };
-  chart: { line: Record<Parameter, string>; range: string; grid: string; axis: string; threshold: string; plot: string };
+  chart: {
+    line: Record<Parameter, string>;
+    range: string;
+    grid: string;
+    axis: string;
+    threshold: string;
+    plot: string;
+  };
   /** Soft blobs behind About / Help */
   glow: [string, string];
 }

@@ -35,7 +35,9 @@ export default function EventLogScreen() {
   const items = useMemo(() => groupEventsByDay(events.data ?? [], now), [events.data, now]);
   const where = useMemo(() => {
     const m = new Map<string, string>();
-    view.views.forEach((v) => m.set(v.node.device_id, view.views.length > 1 ? sectionName(v.node.node_location) : v.node.device_name));
+    view.views.forEach((v) =>
+      m.set(v.node.device_id, view.views.length > 1 ? sectionName(v.node.node_location) : v.node.device_name),
+    );
     return m;
   }, [view.views]);
 
@@ -73,7 +75,13 @@ export default function EventLogScreen() {
         keyExtractor={(it) => it.key}
         getItemType={(it) => it.kind}
         ListHeaderComponent={header}
-        refreshControl={<RefreshControl refreshing={events.isRefetching} onRefresh={() => void events.refetch()} colors={[colors.primary]} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={events.isRefetching}
+            onRefresh={() => void events.refetch()}
+            colors={[colors.primary]}
+          />
+        }
         renderItem={({ item }) =>
           item.kind === 'header' ? (
             <View style={styles.dayHeader} accessibilityRole="header">
@@ -87,7 +95,14 @@ export default function EventLogScreen() {
         }
         ListEmptyComponent={
           events.error ? (
-            <EmptyState tone="error" icon="cloud-off-outline" title={t('common.errorTitle')} message={events.error.message} actionLabel={t('common.retry')} onAction={() => events.refetch()} />
+            <EmptyState
+              tone="error"
+              icon="cloud-off-outline"
+              title={t('common.errorTitle')}
+              message={events.error.message}
+              actionLabel={t('common.retry')}
+              onAction={() => events.refetch()}
+            />
           ) : (
             <EmptyState icon="calendar-blank-outline" title={t('events.empty')} />
           )

@@ -54,7 +54,11 @@ export function ActuatorToggle({
   const pending = feedback?.status === 'pending' || feedback?.status === 'queued';
   const name = label ?? t(`controls.${type}`);
   const next: ActuatorAction = isOn ? 'off' : 'on';
-  const detail = [state ? t(`controls.${state}`) : null, sourceText, type === 'led_light' ? t('controls.manualOnly') : overrideText]
+  const detail = [
+    state ? t(`controls.${state}`) : null,
+    sourceText,
+    type === 'led_light' ? t('controls.manualOnly') : overrideText,
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -71,7 +75,10 @@ export function ActuatorToggle({
           value={isOn}
           onChange={() => onRequestChange(next)}
           accessibilityLabel={name}
-          accessibilityHint={disabledReason ?? t('controls.a11yToggle', { name, state: t(`controls.${state ?? 'off'}`), next: t(`controls.${next}`) })}
+          accessibilityHint={
+            disabledReason ??
+            t('controls.a11yToggle', { name, state: t(`controls.${state ?? 'off'}`), next: t(`controls.${next}`) })
+          }
           disabled={!!disabledReason || pending}
           busy={pending}
         />
@@ -124,7 +131,13 @@ const useStyles = makeStyles((t) =>
     wrap: { gap: t.spacing.xs },
     row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, minHeight: t.touchTarget },
     flex: { flex: 1 },
-    feedback: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, padding: t.spacing.sm, borderRadius: t.radius.md },
+    feedback: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: t.spacing.sm,
+      padding: t.spacing.sm,
+      borderRadius: t.radius.md,
+    },
     notice: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.sm },
   }),
 );

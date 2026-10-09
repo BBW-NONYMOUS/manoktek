@@ -36,13 +36,23 @@ export function Banner({ tone, icon, message, onPress }: BannerProps) {
   );
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={[styles.banner, { backgroundColor: c.bg }]} accessibilityRole="button" accessibilityLabel={message}>
+      <Pressable
+        onPress={onPress}
+        style={[styles.banner, { backgroundColor: c.bg }]}
+        accessibilityRole="button"
+        accessibilityLabel={message}
+      >
         {content}
       </Pressable>
     );
   }
   return (
-    <View style={[styles.banner, { backgroundColor: c.bg }]} accessible accessibilityRole="alert" accessibilityLiveRegion="polite">
+    <View
+      style={[styles.banner, { backgroundColor: c.bg }]}
+      accessible
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
       {content}
     </View>
   );

@@ -15,6 +15,11 @@ async function put(db: LocalDb, tbl: string, row: Row): Promise<void> {
   await putRecords(db, tbl, [toRecord(tableSpec(tbl), row)]);
 }
 
+/** Keep the local copy of the own profile in step with a server answer (e.g. a new photo). */
+export async function storeProfile(db: LocalDb, profile: object): Promise<void> {
+  await put(db, 'profiles', profile as Row);
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** How long an offline-queued fan/lamp command may wait (admin setting). */
@@ -29,11 +34,14 @@ export async function currentVersion(db: LocalDb, kind: OpKind, payload: OpPaylo
     case 'save_house': {
       const p = payload as OpPayloads['save_house'];
       if (p.isNew) return null;
-      return (await getRecord<Row>(db, 'poultry_houses', p.id))?.updated_at as string | null ?? null;
+      return ((await getRecord<Row>(db, 'poultry_houses', p.id))?.updated_at as string | null) ?? null;
     }
     case 'save_device':
     case 'save_calibration': {
-      const id = kind === 'save_device' ? (payload as OpPayloads['save_device']).id : (payload as OpPayloads['save_calibration']).deviceId;
+      const id =
+        kind === 'save_device'
+          ? (payload as OpPayloads['save_device']).id
+          : (payload as OpPayloads['save_calibration']).deviceId;
       if (kind === 'save_device' && (payload as OpPayloads['save_device']).isNew) return null;
       return ((await getRecord<Row>(db, 'devices', id))?.config_updated_at as string | null) ?? null;
     }
@@ -97,7 +105,13 @@ const bandKey = (b: Band) => `${b.risk_level}|${b.min_value ?? ''}|${b.max_value
 function sameBands(mine: Band[], server: Row[]): boolean {
   const norm = (bs: Band[]) =>
     bs
-      .map((b) => bandKey({ risk_level: b.risk_level, min_value: b.min_value == null ? null : Number(b.min_value), max_value: b.max_value == null ? null : Number(b.max_value) }))
+      .map((b) =>
+        bandKey({
+          risk_level: b.risk_level,
+          min_value: b.min_value == null ? null : Number(b.min_value),
+          max_value: b.max_value == null ? null : Number(b.max_value),
+        }),
+      )
       .sort();
   return JSON.stringify(norm(mine)) === JSON.stringify(norm(server as unknown as Band[]));
 }
@@ -152,7 +166,12 @@ export async function applyLocal(db: LocalDb, row: OutboxRow): Promise<void> {
       const p = row.payload as OpPayloads['ack_alert'];
       const alert = await getRecord<Row>(db, 'alerts', String(p.id));
       if (alert && alert.status !== 'acknowledged') {
-        await put(db, 'alerts', { ...alert, status: 'acknowledged', acknowledged_at: row.queued_at, acknowledged_by: p.userId });
+        await put(db, 'alerts', {
+          ...alert,
+          status: 'acknowledged',
+          acknowledged_at: row.queued_at,
+          acknowledged_by: p.userId,
+        });
       }
       return;
     }
@@ -175,7 +194,8 @@ export async function applyLocal(db: LocalDb, row: OutboxRow): Promise<void> {
       house.floor_area_m2 = round2(Number(house.length_m) * Number(house.width_m));
       await put(db, 'poultry_houses', house);
       for (const n of await listRecords<Row>(db, 'latest_node_status')) {
-        if (n.house_id === p.id && n.house_name !== house.name) await put(db, 'latest_node_status', { ...n, house_name: house.name });
+        if (n.house_id === p.id && n.house_name !== house.name)
+          await put(db, 'latest_node_status', { ...n, house_name: house.name });
       }
       return;
     }
@@ -304,7 +324,11 @@ export async function applyServerResult(db: LocalDb, row: OutboxRow, value: unkn
     case 'save_thresholds': {
       const p = row.payload as OpPayloads['save_thresholds'];
       await deleteRecords(db, 'thresholds', "json_extract(data, '$.parameter') = ?", [p.parameter]);
-      await putRecords(db, 'thresholds', (value as Row[]).map((r) => toRecord(tableSpec('thresholds'), r)));
+      await putRecords(
+        db,
+        'thresholds',
+        (value as Row[]).map((r) => toRecord(tableSpec('thresholds'), r)),
+      );
       return;
     }
     case 'send_command':

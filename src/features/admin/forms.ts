@@ -16,8 +16,10 @@ export const numberString = (opts: { min?: number; max?: number; integer?: boole
       const n = Number(v);
       if (!Number.isFinite(n)) return ctx.addIssue({ code: 'custom', message: 'Enter a number' });
       if (opts.integer && !Number.isInteger(n)) ctx.addIssue({ code: 'custom', message: 'Enter a whole number' });
-      if (opts.min !== undefined && n < opts.min) ctx.addIssue({ code: 'custom', message: `Must be at least ${opts.min}` });
-      if (opts.max !== undefined && n > opts.max) ctx.addIssue({ code: 'custom', message: `Must be at most ${opts.max}` });
+      if (opts.min !== undefined && n < opts.min)
+        ctx.addIssue({ code: 'custom', message: `Must be at least ${opts.min}` });
+      if (opts.max !== undefined && n > opts.max)
+        ctx.addIssue({ code: 'custom', message: `Must be at most ${opts.max}` });
     });
 
 export const toNumber = (v: string) => Number(v.trim());

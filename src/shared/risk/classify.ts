@@ -18,10 +18,7 @@ export function riskScore(level: RiskLevel): RiskScore {
 }
 
 function contains(band: ThresholdBand, value: number): boolean {
-  return (
-    (band.min_value === null || value >= band.min_value) &&
-    (band.max_value === null || value <= band.max_value)
-  );
+  return (band.min_value === null || value >= band.min_value) && (band.max_value === null || value <= band.max_value);
 }
 
 /**
@@ -75,10 +72,7 @@ function classifyParameter(
  * the overall risk with MAXIMUM aggregation: R = max(r_temp, r_hum, r_nh3).
  * We never average — one High parameter makes the whole reading High.
  */
-export function classifyReading(
-  input: ReadingInput,
-  thresholds: readonly ThresholdBand[],
-): ReadingClassification {
+export function classifyReading(input: ReadingInput, thresholds: readonly ThresholdBand[]): ReadingClassification {
   // Ammonia below the MQ-137's detection limit is a safe reading, not a missing one.
   const ammonia = input.ammoniaBelowDetection ? 0 : input.ammonia;
 
@@ -86,14 +80,11 @@ export function classifyReading(
   const humidity = classifyParameter('humidity', input.humidity, thresholds);
   const nh3Classified = classifyParameter('ammonia', ammonia, thresholds);
   // Keep the raw value for display ("Below 5 ppm"), but classify as detected-zero.
-  const nh3 = input.ammoniaBelowDetection
-    ? { ...nh3Classified, value: input.ammonia ?? 0 }
-    : nh3Classified;
+  const nh3 = input.ammoniaBelowDetection ? { ...nh3Classified, value: input.ammonia ?? 0 } : nh3Classified;
 
   const overall = aggregateRisk([temperature.level, humidity.level, nh3.level]);
   const all = [temperature, humidity, nh3];
-  const drivers =
-    overall === null ? [] : all.filter((p) => p.level === overall).map((p) => p.parameter);
+  const drivers = overall === null ? [] : all.filter((p) => p.level === overall).map((p) => p.parameter);
 
   return { temperature, humidity, ammonia: nh3, overall, drivers };
 }

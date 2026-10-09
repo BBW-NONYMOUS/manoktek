@@ -2,20 +2,53 @@ import * as SQLite from 'expo-sqlite';
 
 import { migrate, type LocalDb, type SqlValue } from './db';
 
-type Executor = Pick<SQLite.SQLiteDatabase, 'execAsync' | 'runAsync' | 'getAllAsync' | 'getFirstAsync'>;
+/**
+ * One connection; every write and transaction takes turns through a queue.
+ * (expo-sqlite's exclusive transactions use a second connection, and any other
+ * write made meanwhile fails with "database is locked" — e.g. tapping
+ * "acknowledge" while a download is being saved.) Reads never wait.
+ */
+function wrap(db: SQLite.SQLiteDatabase): LocalDb {
+  let queue: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
+    const run = queue.then(fn, fn);
+    queue = run.catch(() => undefined);
+    return run;
+  };
 
-function wrap(db: SQLite.SQLiteDatabase, ex: Executor = db): LocalDb {
+  const run = async (sql: string, params: SqlValue[] = []) => ({ changes: (await db.runAsync(sql, params)).changes });
+  const all = <T>(sql: string, params: SqlValue[] = []) => db.getAllAsync<T>(sql, params);
+  const first = <T>(sql: string, params: SqlValue[] = []) => db.getFirstAsync<T>(sql, params);
+
+  // Inside a transaction: already holding the turn, so run directly.
+  const tx: LocalDb = {
+    exec: (sql) => db.execAsync(sql),
+    run,
+    all,
+    first,
+    transaction: (fn) => fn(tx),
+  };
+
   return {
-    exec: (sql) => ex.execAsync(sql),
-    run: async (sql, params: SqlValue[] = []) => {
-      const res = await ex.runAsync(sql, params);
-      return { changes: res.changes };
-    },
-    all: (sql, params: SqlValue[] = []) => ex.getAllAsync(sql, params),
-    first: (sql, params: SqlValue[] = []) => ex.getFirstAsync(sql, params),
-    // Exclusive: only the queries made through `tx` run inside the transaction,
-    // so screens reading at the same time are not pulled into it.
-    transaction: (fn) => db.withExclusiveTransactionAsync((txn) => fn(wrap(db, txn))),
+    exec: (sql) => inTurn(() => db.execAsync(sql)),
+    run: (sql, params) => inTurn(() => run(sql, params)),
+    all,
+    first,
+    transaction: (fn) =>
+      inTurn(async () => {
+        await db.execAsync('BEGIN IMMEDIATE');
+        try {
+          await fn(tx);
+          await db.execAsync('COMMIT');
+        } catch (e) {
+          try {
+            await db.execAsync('ROLLBACK');
+          } catch {
+            // SQLite may already have rolled back; keep the original error.
+          }
+          throw e;
+        }
+      }),
   };
 }
 

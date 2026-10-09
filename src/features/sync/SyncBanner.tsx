@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Banner } from '@/components';
 import { useT } from '@/i18n';
 import { formatTime } from '@/lib/format';
-import { useSyncStatus } from '@/offline';
+import { useSyncStatus } from '@/offline/status';
 import { useConnection } from '@/store/connection';
 import { makeStyles } from '@/theme';
 
@@ -29,8 +29,17 @@ export function SyncBanner({ fallbackTime }: { fallbackTime?: number }) {
         onPress={() => router.push('/sync-issues' as Href)}
       />
     ) : null,
-    !online ? <Banner key="offline" tone="offline" icon="cloud-off-outline" message={t('offline.phone', { time: formatTime(since) })} /> : null,
-    pending > 0 ? <Banner key="pending" tone="info" icon="cloud-upload-outline" message={t('sync.pending', { count: pending })} /> : null,
+    !online ? (
+      <Banner
+        key="offline"
+        tone="offline"
+        icon="cloud-off-outline"
+        message={t('offline.phone', { time: formatTime(since) })}
+      />
+    ) : null,
+    pending > 0 ? (
+      <Banner key="pending" tone="info" icon="cloud-upload-outline" message={t('sync.pending', { count: pending })} />
+    ) : null,
   ].filter(Boolean);
 
   if (banners.length === 0) return null;

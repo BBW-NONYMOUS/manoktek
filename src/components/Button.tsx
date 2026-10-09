@@ -26,10 +26,26 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
 }
 
 /** Height ≥ 48dp for wet or gloved fingers. */
-export function Button({ label, variant = 'primary', icon, loading, disabled, fullWidth, compact, ...rest }: ButtonProps) {
+export function Button({
+  label,
+  variant = 'primary',
+  icon,
+  loading,
+  disabled,
+  fullWidth,
+  compact,
+  ...rest
+}: ButtonProps) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const fg = variant === 'ghost' ? colors.link : variant === 'danger' ? colors.risk.high.onSolid : variant === 'primary' ? colors.onPrimary : colors.text;
+  const fg =
+    variant === 'ghost'
+      ? colors.link
+      : variant === 'danger'
+        ? colors.risk.high.onSolid
+        : variant === 'primary'
+          ? colors.onPrimary
+          : colors.text;
   const inactive = disabled || loading;
 
   return (
@@ -50,11 +66,21 @@ export function Button({ label, variant = 'primary', icon, loading, disabled, fu
       {...rest}
     >
       <View style={styles.row}>
-        {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={compact ? 20 : 24} color={fg} /> : null}
+        {loading ? (
+          <ActivityIndicator color={fg} />
+        ) : icon ? (
+          <Icon name={icon} size={compact ? 20 : 24} color={fg} />
+        ) : null}
         <Text
           variant={compact ? 'bodyStrong' : 'button'}
           color={fg}
-          style={variant === 'primary' || variant === 'secondary' ? styles.shadowText : !compact && !icon && (variant === 'outline' || variant === 'tonal') ? styles.returnText : null}
+          style={
+            variant === 'primary' || variant === 'secondary'
+              ? styles.shadowText
+              : !compact && !icon && (variant === 'outline' || variant === 'tonal')
+                ? styles.returnText
+                : null
+          }
         >
           {label}
         </Text>
@@ -90,13 +116,34 @@ const useStyles = makeStyles((t) =>
       borderColor: t.colors.text,
       ...elevation,
     },
-    outline: { backgroundColor: t.colors.paper, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, minWidth: 120 },
-    tonal: { backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, minWidth: 120 },
+    outline: {
+      backgroundColor: t.colors.paper,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      borderRadius: t.radius.md,
+      minWidth: 120,
+    },
+    tonal: {
+      backgroundColor: t.colors.surface,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      borderRadius: t.radius.md,
+      minWidth: 120,
+    },
     ghost: { backgroundColor: 'transparent', minWidth: 0 },
-    danger: { backgroundColor: t.colors.risk.high.solid, borderWidth: 2, borderColor: t.colors.toggle.outline, ...elevation },
+    danger: {
+      backgroundColor: t.colors.risk.high.solid,
+      borderWidth: 2,
+      borderColor: t.colors.toggle.outline,
+      ...elevation,
+    },
     pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
     disabled: { opacity: 0.5 },
     returnText: { fontFamily: fonts.ui, fontSize: 24, lineHeight: 30 },
-    shadowText: { textShadowColor: 'rgba(0, 0, 0, 0.25)', textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 4 },
+    shadowText: {
+      textShadowColor: 'rgba(0, 0, 0, 0.25)',
+      textShadowOffset: { width: 0, height: 4 },
+      textShadowRadius: 4,
+    },
   }),
 );

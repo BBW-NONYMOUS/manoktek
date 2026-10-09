@@ -6,6 +6,7 @@
 //     — escalation to a higher risk always notifies immediately
 //   * system-wide "push moderate" switch and each user's preferences
 //     (High is always delivered)
+//   * each phone's Mute Alarm (push_tokens.muted): delivered without sound
 //
 // The webhook must send header `x-webhook-secret: <PUSH_WEBHOOK_SECRET>`.
 
@@ -34,9 +35,15 @@ interface WebhookPayload {
 const RISK_ORDER = { low: 0, moderate: 1, high: 2 } as const;
 const PARAM_LABEL = { temperature: 'Temperature', humidity: 'Humidity', ammonia: 'Ammonia' } as const;
 
-function channelFor(a: AlertRow): 'critical' | 'warnings' | 'device-status' {
-  if (a.risk_level === 'high' || a.is_critical) return 'critical';
-  if (a.alert_type === 'health' || a.alert_type === 'conflict') return 'warnings';
+type Channel = 'critical' | 'warnings' | 'device-status' | 'critical-silent' | 'warnings-silent';
+
+/**
+ * Android channel ids — must match setupNotificationChannels() in the app.
+ * A phone with Mute Alarm on gets the silent twin (device-status is already quiet).
+ */
+function channelFor(a: AlertRow, muted: boolean): Channel {
+  if (a.risk_level === 'high' || a.is_critical) return muted ? 'critical-silent' : 'critical';
+  if (a.alert_type === 'health' || a.alert_type === 'conflict') return muted ? 'warnings-silent' : 'warnings';
   return 'device-status';
 }
 
@@ -86,7 +93,9 @@ serve(async (req) => {
   recent = alert.parameter ? recent.eq('parameter', alert.parameter) : recent.is('parameter', null);
   const { data: recentRows } = await recent;
   const escalated = (recentRows ?? []).every(
-    (r) => RISK_ORDER[alert.risk_level] > RISK_ORDER[r.risk_level as AlertRow['risk_level']] || (alert.is_critical && !r.is_critical),
+    (r) =>
+      RISK_ORDER[alert.risk_level] > RISK_ORDER[r.risk_level as AlertRow['risk_level']] ||
+      (alert.is_critical && !r.is_critical),
   );
   if ((recentRows ?? []).length > 0 && !escalated) return json({ skipped: 'cooldown' });
 
@@ -113,9 +122,13 @@ serve(async (req) => {
 
   const { data: tokens } = await db
     .from('push_tokens')
-    .select('expo_push_token')
-    .in('user_id', recipients.map((r) => r.id));
-  const to = [...new Set((tokens ?? []).map((t) => t.expo_push_token))];
+    .select('expo_push_token, muted')
+    .in(
+      'user_id',
+      recipients.map((r) => r.id),
+    );
+  const muted = new Map((tokens ?? []).map((t) => [t.expo_push_token as string, t.muted === true]));
+  const to = [...muted.keys()];
 
   // Mark as pushed first so concurrent webhook retries do not double-send.
   await db.from('alerts').update({ pushed_at: new Date().toISOString() }).eq('id', alert.id);
@@ -125,9 +138,10 @@ serve(async (req) => {
     to: token,
     title: titleFor(alert, location),
     body: alert.message,
-    sound: channelFor(alert) === 'critical' ? 'default' : undefined,
+    // iOS has no channels: sound is set per message, so leave it out when muted.
+    sound: channelFor(alert, muted.get(token) ?? false) === 'critical' ? 'default' : undefined,
     priority: 'high',
-    channelId: channelFor(alert),
+    channelId: channelFor(alert, muted.get(token) ?? false),
     data: { alertId: alert.id, url: `manoktek://alert/${alert.id}` },
   }));
 

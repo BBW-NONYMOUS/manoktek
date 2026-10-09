@@ -42,7 +42,12 @@ export const fetchPage: FetchPage = async (spec, req) => {
  * gone). Look at the server copy to decide: our own earlier upload, a real
  * conflict, or deleted.
  */
-async function resolveMismatch(row: OutboxRow, table: string, id: string | number, idColumn = 'id'): Promise<SendResult> {
+async function resolveMismatch(
+  row: OutboxRow,
+  table: string,
+  id: string | number,
+  idColumn = 'id',
+): Promise<SendResult> {
   const { data, error, status } = await client().from(table).select('*').eq(idColumn, id).maybeSingle();
   if (error) return refuse(error, status, row.kind);
   if (!data) return { kind: 'failed', error: 'This item no longer exists on the server.', code: 'gone' };
@@ -60,7 +65,11 @@ async function saveRow(
 ): Promise<SendResult> {
   const db = client();
   if (isNew) {
-    const { data, error, status } = await db.from(table).insert({ id, ...fields }).select('*').single();
+    const { data, error, status } = await db
+      .from(table)
+      .insert({ id, ...fields })
+      .select('*')
+      .single();
     if (!error) return { kind: 'ok', value: data };
     // Already inserted by an earlier attempt whose answer was lost.
     if (error.code === '23505' && error.message.includes(`${table}_pkey`)) return resolveMismatch(row, table, id);
@@ -100,7 +109,10 @@ export async function send(row: OutboxRow): Promise<SendResult> {
     }
     case 'save_alert_settings': {
       const p = row.payload as OpPayloads['save_alert_settings'];
-      let q = db.from('alert_settings').update({ ...p.patch, updated_by: p.userId }).eq('id', 1);
+      let q = db
+        .from('alert_settings')
+        .update({ ...p.patch, updated_by: p.userId })
+        .eq('id', 1);
       if (row.base) q = q.eq('updated_at', row.base);
       const { data, error, status } = await q.select('*').maybeSingle();
       if (error) return refuse(error, status, row.kind);
@@ -117,13 +129,21 @@ export async function send(row: OutboxRow): Promise<SendResult> {
       if (error.code !== 'MTCNF') return refuse(error, status, row.kind);
       const current = await db.from('thresholds').select('*').eq('parameter', p.parameter);
       if (current.error) return refuse(current.error, current.status, row.kind);
-      return alreadyApplied(row.kind, p, current.data) ? { kind: 'ok', value: current.data } : { kind: 'conflict', server: current.data };
+      return alreadyApplied(row.kind, p, current.data)
+        ? { kind: 'ok', value: current.data }
+        : { kind: 'conflict', server: current.data };
     }
     case 'send_command': {
       const p = row.payload as OpPayloads['send_command'];
       const { data, error, status } = await db
         .from('actuator_commands')
-        .insert({ device_id: p.deviceId, actuator_type: p.actuator, action: p.action, client_id: row.client_id, client_queued_at: row.queued_at })
+        .insert({
+          device_id: p.deviceId,
+          actuator_type: p.actuator,
+          action: p.action,
+          client_id: row.client_id,
+          client_queued_at: row.queued_at,
+        })
         .select('*')
         .single();
       if (!error) return { kind: 'ok', value: data };

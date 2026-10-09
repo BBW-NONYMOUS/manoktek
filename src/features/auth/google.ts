@@ -15,7 +15,9 @@ export type GooglePick = { status: 'success'; idToken: string } | { status: 'can
  * instead of crashing.
  */
 export const googleAvailable =
-  Platform.OS !== 'web' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient && env.googleWebClientId.length > 0;
+  Platform.OS !== 'web' &&
+  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient &&
+  env.googleWebClientId.length > 0;
 
 export const googleUnavailableMessageKey =
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient
@@ -54,10 +56,13 @@ export async function pickGoogleAccount(): Promise<GooglePick> {
     if (e instanceof ApiError) throw e;
     if (g.isErrorWithCode(e)) {
       const code = String(e.code);
-      if (code === g.statusCodes.SIGN_IN_CANCELLED || code === g.statusCodes.IN_PROGRESS) return { status: 'cancelled' };
-      if (code === g.statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new ApiError(t('login.googlePlayServices'), 'google_play');
+      if (code === g.statusCodes.SIGN_IN_CANCELLED || code === g.statusCodes.IN_PROGRESS)
+        return { status: 'cancelled' };
+      if (code === g.statusCodes.PLAY_SERVICES_NOT_AVAILABLE)
+        throw new ApiError(t('login.googlePlayServices'), 'google_play');
       // Android "DEVELOPER_ERROR" (10): this build's SHA-1 / package is not registered in Google Cloud.
-      if (code === '10' || /DEVELOPER_ERROR/i.test(e.message ?? '')) throw new ApiError(t('login.googleConfig'), 'google_config');
+      if (code === '10' || /DEVELOPER_ERROR/i.test(e.message ?? ''))
+        throw new ApiError(t('login.googleConfig'), 'google_config');
     }
     throw new ApiError(t('login.googleFailed'), 'google');
   }

@@ -1,0 +1,11 @@
+// Windows native builds need shorter object filenames, including generated code.
+// Pass this file with Gradle's --init-script option.
+allprojects { targetProject ->
+    targetProject.plugins.withId('com.android.application') {
+        targetProject.extensions.configure('android') { androidConfig ->
+            androidConfig.defaultConfig.externalNativeBuild.cmake.arguments.add(
+                '-DCMAKE_OBJECT_PATH_MAX=240'
+            )
+        }
+    }
+}

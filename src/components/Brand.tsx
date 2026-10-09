@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 
 import { useT } from '@/i18n';
@@ -39,9 +39,32 @@ export function initials(name: string | null | undefined): string {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
-/** Round user picture. Profiles have no photo yet, so it shows the user's initials. */
-export function Avatar({ name, size }: { name: string | null | undefined; size: number }) {
+/** Round user picture: the profile photo, or the user's initials when there is none (or it cannot load). */
+export function Avatar({
+  name,
+  size,
+  photo,
+}: {
+  name: string | null | undefined;
+  size: number;
+  photo?: string | null;
+}) {
   const { colors, typography } = useTheme();
+  const [failed, setFailed] = useState<string | null>(null);
+  if (photo && failed !== photo) {
+    return (
+      <Image
+        source={{ uri: photo }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface }}
+        contentFit="cover"
+        transition={150}
+        cachePolicy="disk"
+        onError={() => setFailed(photo)}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
+    );
+  }
   return (
     <View
       style={{

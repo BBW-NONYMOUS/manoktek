@@ -17,7 +17,10 @@ import { makeStyles } from '@/theme';
 const base = {
   username: z.string().trim().regex(USERNAME, '3–40 letters, numbers, dots, dashes or underscores'),
   full_name: z.string().trim().max(80),
-  contact_number: z.string().trim().refine((v) => v === '' || PH_MOBILE.test(v.replace(/[\s-]/g, '')), 'PH mobile number, e.g. 09171234567'),
+  contact_number: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || PH_MOBILE.test(v.replace(/[\s-]/g, '')), 'PH mobile number, e.g. 09171234567'),
   role: z.enum(['admin', 'operator']),
 };
 // Email and password are only entered (and validated) when creating a user.
@@ -94,10 +97,16 @@ export default function UserFormScreen() {
   const confirmActive = (active: boolean) =>
     Alert.alert(
       active ? 'Activate this account?' : 'Deactivate this account?',
-      active ? 'The user will be able to log in again.' : 'The user is logged out immediately and cannot log in until reactivated.',
+      active
+        ? 'The user will be able to log in again.'
+        : 'The user is logged out immediately and cannot log in until reactivated.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: active ? 'Activate' : 'Deactivate', style: active ? 'default' : 'destructive', onPress: () => toggleActive.mutate(active) },
+        {
+          text: active ? 'Activate' : 'Deactivate',
+          style: active ? 'default' : 'destructive',
+          onPress: () => toggleActive.mutate(active),
+        },
       ],
     );
 
@@ -125,7 +134,14 @@ export default function UserFormScreen() {
               control={form.control}
               name="email"
               render={({ field, fieldState }) => (
-                <TextField label="Email" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} keyboardType="email-address" autoCapitalize="none" />
+                <TextField
+                  label="Email"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  error={fieldState.error?.message}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
               )}
             />
             <Controller
@@ -151,19 +167,38 @@ export default function UserFormScreen() {
           control={form.control}
           name="username"
           render={({ field, fieldState }) => (
-            <TextField label="Username" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} autoCapitalize="none" />
+            <TextField
+              label="Username"
+              value={field.value}
+              onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              autoCapitalize="none"
+            />
           )}
         />
         <Controller
           control={form.control}
           name="full_name"
-          render={({ field, fieldState }) => <TextField label="Full name" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} />}
+          render={({ field, fieldState }) => (
+            <TextField
+              label="Full name"
+              value={field.value}
+              onChangeText={field.onChange}
+              error={fieldState.error?.message}
+            />
+          )}
         />
         <Controller
           control={form.control}
           name="contact_number"
           render={({ field, fieldState }) => (
-            <TextField label="Contact number" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} keyboardType="phone-pad" />
+            <TextField
+              label="Contact number"
+              value={field.value}
+              onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              keyboardType="phone-pad"
+            />
           )}
         />
         <Controller
@@ -181,7 +216,12 @@ export default function UserFormScreen() {
             />
           )}
         />
-        <Button label={existing ? 'Save changes' : 'Create user'} icon="content-save-outline" loading={form.formState.isSubmitting} onPress={() => void submit()} />
+        <Button
+          label={existing ? 'Save changes' : 'Create user'}
+          icon="content-save-outline"
+          loading={form.formState.isSubmitting}
+          onPress={() => void submit()}
+        />
       </Card>
 
       {existing && !isSelf ? (

@@ -15,7 +15,17 @@ interface CardProps extends ViewProps {
 export function Card({ padded = true, muted, shape = 'tile', elevated, style, ...rest }: CardProps) {
   const styles = useStyles();
   return (
-    <View style={[styles.card, styles[shape], padded && styles.padded, muted && styles.muted, elevated && styles.elevated, style]} {...rest} />
+    <View
+      style={[
+        styles.card,
+        styles[shape],
+        padded && styles.padded,
+        muted && styles.muted,
+        elevated && styles.elevated,
+        style,
+      ]}
+      {...rest}
+    />
   );
 }
 

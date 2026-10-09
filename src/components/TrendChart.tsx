@@ -68,21 +68,34 @@ export function TrendChart({ points, parameter, bands, period, height = 200, acc
     const step = plotW / Math.max(points.length, 1);
     const x = (i: number) => PAD.left + step * (i + 0.5);
     const y = (v: number) => PAD.top + plotH - ((v - lo) / (hi - lo)) * plotH;
-    const clampY = (v: number | null, fallback: number) => (v === null ? fallback : Math.min(Math.max(y(v), PAD.top), PAD.top + plotH));
+    const clampY = (v: number | null, fallback: number) =>
+      v === null ? fallback : Math.min(Math.max(y(v), PAD.top), PAD.top + plotH);
 
     const bandRects = bands.map((b) => {
       const top = clampY(b.max_value, PAD.top);
       const bottom = clampY(b.min_value, PAD.top + plotH);
-      return { key: `${b.risk_level}-${b.min_value}`, y: top, h: Math.max(0, bottom - top), color: colors.risk[b.risk_level].band };
+      return {
+        key: `${b.risk_level}-${b.min_value}`,
+        y: top,
+        h: Math.max(0, bottom - top),
+        color: colors.risk[b.risk_level].band,
+      };
     });
 
     const segs = segments(points);
-    const lines = segs.map((seg) => seg.map(({ i, p }, k) => `${k === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.avg_value!).toFixed(1)}`).join(' '));
+    const lines = segs.map((seg) =>
+      seg.map(({ i, p }, k) => `${k === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.avg_value!).toFixed(1)}`).join(' '),
+    );
     const ranges = segs
       .filter((seg) => seg.length > 1)
       .map((seg) => {
-        const top = seg.map(({ i, p }, k) => `${k === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.max_value!).toFixed(1)}`).join(' ');
-        const bottom = [...seg].reverse().map(({ i, p }) => `L${x(i).toFixed(1)},${y(p.min_value!).toFixed(1)}`).join(' ');
+        const top = seg
+          .map(({ i, p }, k) => `${k === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.max_value!).toFixed(1)}`)
+          .join(' ');
+        const bottom = [...seg]
+          .reverse()
+          .map(({ i, p }) => `L${x(i).toFixed(1)},${y(p.min_value!).toFixed(1)}`)
+          .join(' ');
         return `${top} ${bottom} Z`;
       });
     const dots = segs.filter((s) => s.length === 1).map((s) => ({ cx: x(s[0].i), cy: y(s[0].p.avg_value!) }));
@@ -102,10 +115,22 @@ export function TrendChart({ points, parameter, bands, period, height = 200, acc
   }, [width, points, bands, height, period, colors]);
 
   return (
-    <View style={[styles.wrap, { height }]} onLayout={onLayout} accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={[styles.wrap, { height }]}
+      onLayout={onLayout}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={accessibilityLabel}
+    >
       {geometry ? (
         <Svg width={width} height={height}>
-          <Rect x={PAD.left} y={PAD.top} width={width - PAD.left - PAD.right} height={geometry.plotH} fill={colors.chart.plot} />
+          <Rect
+            x={PAD.left}
+            y={PAD.top}
+            width={width - PAD.left - PAD.right}
+            height={geometry.plotH}
+            fill={colors.chart.plot}
+          />
           {/* threshold zones */}
           {geometry.bandRects.map((b) => (
             <Rect key={b.key} x={PAD.left} y={b.y} width={width - PAD.left - PAD.right} height={b.h} fill={b.color} />
@@ -113,31 +138,79 @@ export function TrendChart({ points, parameter, bands, period, height = 200, acc
           {/* grid + y axis */}
           {geometry.ticks.map((v) => (
             <G key={v}>
-              <Line x1={PAD.left} x2={width - PAD.right} y1={geometry.y(v)} y2={geometry.y(v)} stroke={colors.chart.grid} strokeWidth={1} />
-              <SvgText x={PAD.left - 6} y={geometry.y(v) + 4} fontSize={11} fontFamily={FONT} fill={colors.chart.axis} textAnchor="end">
+              <Line
+                x1={PAD.left}
+                x2={width - PAD.right}
+                y1={geometry.y(v)}
+                y2={geometry.y(v)}
+                stroke={colors.chart.grid}
+                strokeWidth={1}
+              />
+              <SvgText
+                x={PAD.left - 6}
+                y={geometry.y(v) + 4}
+                fontSize={11}
+                fontFamily={FONT}
+                fill={colors.chart.axis}
+                textAnchor="end"
+              >
                 {Math.round(v)}
               </SvgText>
             </G>
           ))}
           {/* data gaps: gray columns so outages are obvious */}
           {geometry.gaps.map((g) => (
-            <Rect key={`gap-${g.x}`} x={g.x} y={PAD.top} width={g.w + 0.5} height={geometry.plotH} fill={colors.skeleton} opacity={0.75} />
+            <Rect
+              key={`gap-${g.x}`}
+              x={g.x}
+              y={PAD.top}
+              width={g.w + 0.5}
+              height={geometry.plotH}
+              fill={colors.skeleton}
+              opacity={0.75}
+            />
           ))}
           {/* edges of the safe range */}
           {geometry.safeLines.map((ly) => (
-            <Line key={`safe${ly}`} x1={PAD.left} x2={width - PAD.right} y1={ly} y2={ly} stroke={colors.chart.threshold} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" />
+            <Line
+              key={`safe${ly}`}
+              x1={PAD.left}
+              x2={width - PAD.right}
+              y1={ly}
+              y2={ly}
+              stroke={colors.chart.threshold}
+              strokeWidth={2}
+              strokeDasharray="2 5"
+              strokeLinecap="round"
+            />
           ))}
           {geometry.ranges.map((d, k) => (
             <Path key={`r${k}`} d={d} fill={colors.chart.range} />
           ))}
           {geometry.lines.map((d, k) => (
-            <Path key={`l${k}`} d={d} stroke={colors.chart.line[parameter]} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <Path
+              key={`l${k}`}
+              d={d}
+              stroke={colors.chart.line[parameter]}
+              strokeWidth={2.5}
+              fill="none"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
           ))}
           {geometry.dots.map((c) => (
             <Circle key={`d${c.cx}`} cx={c.cx} cy={c.cy} r={3} fill={colors.chart.line[parameter]} />
           ))}
           {geometry.xLabels.map(({ i, label }) => (
-            <SvgText key={`x${i}`} x={geometry.x(i)} y={height - 8} fontSize={11} fontFamily={FONT} fill={colors.chart.axis} textAnchor="middle">
+            <SvgText
+              key={`x${i}`}
+              x={geometry.x(i)}
+              y={height - 8}
+              fontSize={11}
+              fontFamily={FONT}
+              fill={colors.chart.axis}
+              textAnchor="middle"
+            >
               {label}
             </SvgText>
           ))}

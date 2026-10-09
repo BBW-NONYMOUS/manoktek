@@ -7,7 +7,8 @@ import { create } from 'zustand';
 import { Avatar, BandButton, Logo, Text } from '@/components';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useT } from '@/i18n';
-import { useSyncStatus } from '@/offline';
+import { avatarUrl } from '@/lib/avatar';
+import { useSyncStatus } from '@/offline/status';
 import { usePreferences } from '@/store/preferences';
 import { elevation, makeStyles, useTheme } from '@/theme';
 
@@ -130,7 +131,7 @@ export function SideMenu() {
             accessibilityLabel={`${name ?? ''}. ${t('menu.profile')}`}
             style={styles.avatarRing}
           >
-            <Avatar name={name} size={70} />
+            <Avatar name={name} photo={avatarUrl(profile?.avatar_path)} size={70} />
           </Pressable>
           <View style={styles.account}>
             <Text variant="caption" numberOfLines={1}>

@@ -27,14 +27,26 @@ export function SwitchRow({ label, hint, value, onChange, disabled, large }: Swi
           </Text>
         ) : null}
       </View>
-      <PillSwitch value={value} onChange={onChange} disabled={disabled} accessibilityLabel={label} accessibilityHint={hint} />
+      <PillSwitch
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        accessibilityLabel={label}
+        accessibilityHint={hint}
+      />
     </View>
   );
 }
 
 const useStyles = makeStyles((t) =>
   StyleSheet.create({
-    row: { minHeight: t.touchTarget, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing.xxs },
+    row: {
+      minHeight: t.touchTarget,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: t.spacing.md,
+      paddingVertical: t.spacing.xxs,
+    },
     text: { flex: 1, gap: 2 },
   }),
 );

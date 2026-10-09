@@ -1,4 +1,4 @@
-import type { AlertType, AlertWithNode } from '@/data/types';
+import type { AlertType, AlertWithNode, Profile } from '@/data/types';
 import { dayKey, formatDayLabel } from '@/lib/format';
 
 export type AlertFilter = 'all' | 'health' | 'device' | 'actuator';
@@ -15,8 +15,7 @@ export function matchesFilter(alert: AlertWithNode, filter: AlertFilter): boolea
 }
 
 export type AlertListItem =
-  | { kind: 'header'; key: string; label: string }
-  | { kind: 'alert'; key: string; alert: AlertWithNode };
+  { kind: 'header'; key: string; label: string } | { kind: 'alert'; key: string; alert: AlertWithNode };
 
 /** Flatten alerts (newest first) into a list with a header per Manila calendar day. */
 export function groupByDay(alerts: AlertWithNode[], now = Date.now()): AlertListItem[] {
@@ -31,4 +30,17 @@ export function groupByDay(alerts: AlertWithNode[], now = Date.now()): AlertList
     out.push({ kind: 'alert', key: `a-${a.id}`, alert: a });
   }
   return out;
+}
+
+/**
+ * Same rule as supabase/functions/send-push: High risk always reaches the
+ * user; sensor/device problems and Moderate warnings follow their toggles.
+ */
+export function wantsAlert(
+  profile: Pick<Profile, 'notify_moderate' | 'notify_device'> | null,
+  alert: Pick<AlertWithNode, 'risk_level' | 'alert_type'>,
+): boolean {
+  if (alert.risk_level === 'high') return true;
+  if (alert.alert_type === 'device' || alert.alert_type === 'actuator') return profile?.notify_device ?? true;
+  return profile?.notify_moderate ?? true;
 }

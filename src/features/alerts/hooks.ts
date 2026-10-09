@@ -26,8 +26,9 @@ export function useAcknowledge() {
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: qk.alerts });
       const mark = (a: AlertWithNode) => (a.id === id ? { ...a, status: 'acknowledged' as const } : a);
-      queryClient.setQueriesData<{ pages: AlertWithNode[][]; pageParams: unknown[] }>({ queryKey: [...qk.alerts, 'infinite'] }, (old) =>
-        old ? { ...old, pages: old.pages.map((p) => p.map(mark)) } : old,
+      queryClient.setQueriesData<{ pages: AlertWithNode[][]; pageParams: unknown[] }>(
+        { queryKey: [...qk.alerts, 'infinite'] },
+        (old) => (old ? { ...old, pages: old.pages.map((p) => p.map(mark)) } : old),
       );
       queryClient.setQueriesData<AlertWithNode[]>({ queryKey: [...qk.alerts, 'list'] }, (old) => old?.map(mark));
       queryClient.setQueryData<AlertWithNode | null>(qk.alert(id), (old) => (old ? mark(old) : old));

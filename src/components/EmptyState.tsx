@@ -16,7 +16,14 @@ interface EmptyStateProps {
 }
 
 /** Empty and error states: never leave the farmer looking at a blank screen. */
-export function EmptyState({ icon = 'inbox-outline', title, message, actionLabel, onAction, tone = 'neutral' }: EmptyStateProps) {
+export function EmptyState({
+  icon = 'inbox-outline',
+  title,
+  message,
+  actionLabel,
+  onAction,
+  tone = 'neutral',
+}: EmptyStateProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const iconColor = tone === 'error' ? colors.risk.high.fg : colors.textMuted;
@@ -33,7 +40,9 @@ export function EmptyState({ icon = 'inbox-outline', title, message, actionLabel
           {message}
         </Text>
       ) : null}
-      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} variant="secondary" icon="refresh" /> : null}
+      {actionLabel && onAction ? (
+        <Button label={actionLabel} onPress={onAction} variant="secondary" icon="refresh" />
+      ) : null}
     </View>
   );
 }

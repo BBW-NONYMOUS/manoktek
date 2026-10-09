@@ -22,7 +22,11 @@ export function toRecord(spec: TableSpec, row: Row): LocalRecord {
 
 const cursorKey = (tbl: string) => `cursor:${tbl}`;
 
-async function fetchAll(fetchPage: FetchPage, spec: TableSpec, base: Omit<PageRequest, 'offset' | 'limit'>): Promise<Row[]> {
+async function fetchAll(
+  fetchPage: FetchPage,
+  spec: TableSpec,
+  base: Omit<PageRequest, 'offset' | 'limit'>,
+): Promise<Row[]> {
   const rows: Row[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const page = await fetchPage(spec, { ...base, offset, limit: PAGE_SIZE });
@@ -43,7 +47,11 @@ export interface PullResult {
  * than the window. Tables that downloaded fine are saved even if another one
  * failed; the failed table's cursor is not advanced, so nothing is skipped.
  */
-export async function pull(db: LocalDb, fetchPage: FetchPage, opts: { userId: string; now: number }): Promise<PullResult> {
+export async function pull(
+  db: LocalDb,
+  fetchPage: FetchPage,
+  opts: { userId: string; now: number },
+): Promise<PullResult> {
   const changed = new Set<string>();
   const windowStart = new Date(opts.now - KEEP_MS).toISOString();
 

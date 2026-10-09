@@ -14,7 +14,10 @@ import { useHouses } from '@/features/dashboard/hooks';
 import { makeStyles } from '@/theme';
 
 const schema = z.object({
-  device_name: z.string().trim().regex(/^[A-Za-z0-9_-]{3,40}$/, '3–40 letters, numbers, dashes'),
+  device_name: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{3,40}$/, '3–40 letters, numbers, dashes'),
   house_id: z.string().min(1, 'Choose a poultry house'),
   node_location: z.enum(['center', 'front', 'middle', 'rear']),
   assigned_user_id: z.string(),
@@ -77,10 +80,14 @@ export default function DeviceFormScreen() {
   });
 
   const confirmRotate = () =>
-    Alert.alert('Create a new device key?', 'The old key stops working immediately. You must flash the new key onto this ESP32.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Create key', style: 'destructive', onPress: () => rotate.mutate() },
-    ]);
+    Alert.alert(
+      'Create a new device key?',
+      'The old key stops working immediately. You must flash the new key onto this ESP32.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Create key', style: 'destructive', onPress: () => rotate.mutate() },
+      ],
+    );
 
   const operators = (profiles.data ?? []).filter((p) => p.is_active);
 
@@ -96,7 +103,14 @@ export default function DeviceFormScreen() {
           control={form.control}
           name="device_name"
           render={({ field, fieldState }) => (
-            <TextField label="Device name" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} autoCapitalize="characters" hint="e.g. MT-GH-REAR" />
+            <TextField
+              label="Device name"
+              value={field.value}
+              onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              autoCapitalize="characters"
+              hint="e.g. MT-GH-REAR"
+            />
           )}
         />
         <Controller
@@ -135,13 +149,21 @@ export default function DeviceFormScreen() {
           render={({ field }) => (
             <ChoiceChips
               label="Assigned operator"
-              options={[{ value: '', label: 'Unassigned' }, ...operators.map((p) => ({ value: p.id, label: p.full_name ?? p.username }))]}
+              options={[
+                { value: '', label: 'Unassigned' },
+                ...operators.map((p) => ({ value: p.id, label: p.full_name ?? p.username })),
+              ]}
               value={field.value}
               onChange={field.onChange}
             />
           )}
         />
-        <Button label="Save" icon="content-save-outline" loading={form.formState.isSubmitting} onPress={() => void submit()} />
+        <Button
+          label="Save"
+          icon="content-save-outline"
+          loading={form.formState.isSubmitting}
+          onPress={() => void submit()}
+        />
       </Card>
 
       {existing ? (
@@ -161,7 +183,13 @@ export default function DeviceFormScreen() {
               </Text>
             </>
           ) : null}
-          <Button label="Create new key" variant="secondary" icon="key-plus" loading={rotate.isPending} onPress={confirmRotate} />
+          <Button
+            label="Create new key"
+            variant="secondary"
+            icon="key-plus"
+            loading={rotate.isPending}
+            onPress={confirmRotate}
+          />
         </Card>
       ) : null}
     </Screen>
@@ -171,6 +199,11 @@ export default function DeviceFormScreen() {
 const useStyles = makeStyles((t) =>
   StyleSheet.create({
     card: { gap: t.spacing.lg },
-    key: { fontFamily: 'monospace', padding: t.spacing.md, backgroundColor: t.colors.surfaceMuted, borderRadius: t.radius.md },
+    key: {
+      fontFamily: 'monospace',
+      padding: t.spacing.md,
+      backgroundColor: t.colors.surfaceMuted,
+      borderRadius: t.radius.md,
+    },
   }),
 );

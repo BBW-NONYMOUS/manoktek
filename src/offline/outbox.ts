@@ -7,7 +7,11 @@ export interface OpPayloads {
   save_house: { id: string; isNew: boolean; fields: Record<string, unknown> };
   save_device: { id: string; isNew: boolean; fields: Record<string, unknown> };
   save_calibration: { deviceId: string; fields: Record<string, unknown> };
-  save_thresholds: { parameter: string; bands: { risk_level: string; min_value: number | null; max_value: number | null }[]; userId: string };
+  save_thresholds: {
+    parameter: string;
+    bands: { risk_level: string; min_value: number | null; max_value: number | null }[];
+    userId: string;
+  };
   save_alert_settings: { patch: Record<string, unknown>; userId: string };
   send_command: { deviceId: string; actuator: string; action: string; userId: string };
 }
@@ -70,10 +74,14 @@ export interface NewOp<K extends OpKind = OpKind> {
 }
 
 export async function enqueue(db: LocalDb, op: NewOp): Promise<void> {
-  await db.run(
-    'INSERT INTO outbox (client_id, kind, entity, payload, base, queued_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [op.clientId, op.kind, op.entity, JSON.stringify(op.payload), op.base, op.queuedAt],
-  );
+  await db.run('INSERT INTO outbox (client_id, kind, entity, payload, base, queued_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    op.clientId,
+    op.kind,
+    op.entity,
+    JSON.stringify(op.payload),
+    op.base,
+    op.queuedAt,
+  ]);
 }
 
 export async function listOutbox(db: LocalDb, status?: OutboxStatus): Promise<OutboxRow[]> {
@@ -94,25 +102,49 @@ export async function removeOutboxRow(db: LocalDb, clientId: string): Promise<vo
 
 /** Pending changes to the same thing, queued earlier (e.g. an older fan command). */
 export async function pendingForEntity(db: LocalDb, entity: string): Promise<OutboxRow[]> {
-  const rows = await db.all<RawRow>("SELECT * FROM outbox WHERE entity = ? AND status = 'pending' ORDER BY seq", [entity]);
+  const rows = await db.all<RawRow>("SELECT * FROM outbox WHERE entity = ? AND status = 'pending' ORDER BY seq", [
+    entity,
+  ]);
   return rows.map(parse);
 }
 
-export async function markRetry(db: LocalDb, clientId: string, attempts: number, nextAttemptAt: number, error: string): Promise<void> {
-  await db.run('UPDATE outbox SET attempts = ?, next_attempt_at = ?, error = ? WHERE client_id = ?', [attempts, nextAttemptAt, error, clientId]);
+export async function markRetry(
+  db: LocalDb,
+  clientId: string,
+  attempts: number,
+  nextAttemptAt: number,
+  error: string,
+): Promise<void> {
+  await db.run('UPDATE outbox SET attempts = ?, next_attempt_at = ?, error = ? WHERE client_id = ?', [
+    attempts,
+    nextAttemptAt,
+    error,
+    clientId,
+  ]);
 }
 
 export async function markFailed(db: LocalDb, clientId: string, error: string, code: string | null): Promise<void> {
-  await db.run("UPDATE outbox SET status = 'failed', error = ?, error_code = ? WHERE client_id = ?", [error, code, clientId]);
+  await db.run("UPDATE outbox SET status = 'failed', error = ?, error_code = ? WHERE client_id = ?", [
+    error,
+    code,
+    clientId,
+  ]);
 }
 
 export async function markConflict(db: LocalDb, clientId: string, server: unknown): Promise<void> {
-  await db.run("UPDATE outbox SET status = 'conflict', server = ?, error = NULL WHERE client_id = ?", [JSON.stringify(server), clientId]);
+  await db.run("UPDATE outbox SET status = 'conflict', server = ?, error = NULL WHERE client_id = ?", [
+    JSON.stringify(server),
+    clientId,
+  ]);
 }
 
 /** After a successful send, later edits of the same thing build on the new server version. */
 export async function rebaseEntity(db: LocalDb, entity: string, afterSeq: number, version: string): Promise<void> {
-  await db.run("UPDATE outbox SET base = ? WHERE entity = ? AND seq > ? AND status = 'pending'", [version, entity, afterSeq]);
+  await db.run("UPDATE outbox SET base = ? WHERE entity = ? AND seq > ? AND status = 'pending'", [
+    version,
+    entity,
+    afterSeq,
+  ]);
 }
 
 /** "Use mine" on a conflict: resend on top of the server's current version. */

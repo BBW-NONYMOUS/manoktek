@@ -36,9 +36,10 @@ an ID token without a nonce; configure the provider's nonce setting accordingly.
 Install the APK using the EAS build link, then run:
 
 ```sh
-npx expo start --dev-client
+npm run start:dev:phone
 ```
 
+The tunnel connects your phone even when it uses mobile data or different Wi-Fi.
 Open the QR code in the installed **ManokTek** app. Tap Google sign-in, choose an
 account, and confirm the app opens the account's dashboard. Sign out and repeat
 to check account switching. Closing the account picker should leave you on login.
@@ -52,6 +53,27 @@ requires Apple signing credentials.
 
 ## Troubleshooting
 
+- **No development build installed:** `expo start --dev-client` only starts the
+  JavaScript server. Build and install the app first, using the EAS APK above or
+  `npx expo run:android --device` with an Android SDK and USB-connected phone.
+  Uninstalling ManokTek removes this build. On this computer, a saved APK is in
+  `.expo/development-builds/manoktek-debug.apk`; connect one Android device by USB
+  and run `npm.cmd run install:android` to restore it, then `npm.cmd run start:dev`.
+  The saved APK is a local cache and is not included in Git clones.
+  In Windows PowerShell, use `npx.cmd` and `npm.cmd` if execution policy blocks
+  the `.ps1` launchers.
+- **Windows native filename longer than 260 characters:** build from a short
+  folder and use Ninja 1.12 or newer. After Expo generates the Android project,
+  run the following from its `android` folder to shorten generated C++ filenames:
+
+  ```powershell
+  .\gradlew.bat app:assembleDebug -PreactNativeArchitectures=arm64-v8a --init-script ..\scripts\android-cmake-paths.gradle
+  adb install -r .\app\build\outputs\apk\debug\app-debug.apk
+  ```
+
+  Set `ANDROID_HOME` to your Android SDK folder if Gradle cannot find it. Then
+  start the server from your working project with `npm.cmd run start:dev` and
+  open the installed ManokTek app.
 - **Expo Go message:** launch the installed development build.
 - **Android DEVELOPER_ERROR / code 10:** check the package name and build SHA-1 in
   the Android OAuth client.

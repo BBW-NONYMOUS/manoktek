@@ -91,7 +91,10 @@ export const EMPTY_CLASSIFICATION: ReadingClassification = {
 };
 
 /** The node + parameter the risk banner should talk about (null when all is well or unknown). */
-export function bannerDriver(selected: NodeView | null, summary: HouseSummary): { view: NodeView; risk: ParameterRisk } | null {
+export function bannerDriver(
+  selected: NodeView | null,
+  summary: HouseSummary,
+): { view: NodeView; risk: ParameterRisk } | null {
   if (selected) {
     const p = selected.classification.overall === 'low' ? undefined : selected.classification.drivers[0];
     return p ? { view: selected, risk: selected.classification[p] } : null;
@@ -116,7 +119,11 @@ export function worstPerParameter(views: NodeView[], parameter: Parameter): Para
     if (risk.level === null) continue;
     if (!best || riskScore(risk.level) > riskScore(best.risk.level!)) {
       best = { risk, view };
-    } else if (riskScore(risk.level) === riskScore(best.risk.level!) && risk.value !== null && best.risk.value !== null) {
+    } else if (
+      riskScore(risk.level) === riskScore(best.risk.level!) &&
+      risk.value !== null &&
+      best.risk.value !== null
+    ) {
       const further = risk.direction === 'low' ? risk.value < best.risk.value : risk.value > best.risk.value;
       if (further) best = { risk, view };
     }

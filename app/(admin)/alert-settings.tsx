@@ -54,13 +54,22 @@ export default function AlertSettingsScreen() {
   const styles = useStyles();
   const queryClient = useQueryClient();
   const settings = useAlertSettings();
-  const form = useForm<FormValues>({ resolver: zodResolver(schema), values: settings.data ? toForm(settings.data) : undefined });
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    values: settings.data ? toForm(settings.data) : undefined,
+  });
 
   if (settings.isPending || settings.error) {
     return (
       <Screen>
         {settings.error ? (
-          <EmptyState tone="error" title={t('common.errorTitle')} message={settings.error.message} actionLabel={t('common.retry')} onAction={() => settings.refetch()} />
+          <EmptyState
+            tone="error"
+            title={t('common.errorTitle')}
+            message={settings.error.message}
+            actionLabel={t('common.retry')}
+            onAction={() => settings.refetch()}
+          />
         ) : (
           <ListSkeleton rows={5} />
         )}
@@ -86,7 +95,14 @@ export default function AlertSettingsScreen() {
       control={form.control}
       name={name}
       render={({ field: f, fieldState }) => (
-        <TextField label={label} hint={hint} value={f.value} onChangeText={f.onChange} error={fieldState.error?.message} keyboardType="decimal-pad" />
+        <TextField
+          label={label}
+          hint={hint}
+          value={f.value}
+          onChangeText={f.onChange}
+          error={fieldState.error?.message}
+          keyboardType="decimal-pad"
+        />
       )}
     />
   );
@@ -95,26 +111,43 @@ export default function AlertSettingsScreen() {
     <Screen>
       <Card style={styles.card}>
         <Text variant="heading">Notifications</Text>
-        {field('notification_interval_minutes', 'Repeat interval (minutes)', 'The same problem is not pushed again within this time, unless it gets worse.')}
+        {field(
+          'notification_interval_minutes',
+          'Repeat interval (minutes)',
+          'The same problem is not pushed again within this time, unless it gets worse.',
+        )}
         <Controller
           control={form.control}
           name="push_moderate"
           render={({ field: f }) => (
-            <SwitchRow label="Push Moderate warnings" hint="High risk is always pushed." value={f.value} onChange={f.onChange} />
+            <SwitchRow
+              label="Push Moderate warnings"
+              hint="High risk is always pushed."
+              value={f.value}
+              onChange={f.onChange}
+            />
           )}
         />
       </Card>
 
       <Card style={styles.card}>
         <Text variant="heading">Confirmation (false-alarm control)</Text>
-        {field('standard_confirm_records', 'Standard warning — consecutive 5-minute records', 'Default 2: the same parameter must be abnormal twice in a row.')}
+        {field(
+          'standard_confirm_records',
+          'Standard warning — consecutive 5-minute records',
+          'Default 2: the same parameter must be abnormal twice in a row.',
+        )}
         {field('critical_confirm_readings', 'Critical — consecutive raw readings', 'Default 3 readings…')}
         {field('critical_window_seconds', 'Critical — within (seconds)', '…within about 30 seconds.')}
       </Card>
 
       <Card style={styles.card}>
         <Text variant="heading">Devices and actuators</Text>
-        {field('offline_timeout_minutes', 'Mark offline after (minutes)', 'No heartbeat for this long → node shown as offline.')}
+        {field(
+          'offline_timeout_minutes',
+          'Mark offline after (minutes)',
+          'No heartbeat for this long → node shown as offline.',
+        )}
         {field('command_timeout_seconds', 'Remote command timeout (seconds)', 'Unanswered commands expire after this.')}
         {field('manual_override_minutes', 'Manual override lasts (minutes)', 'Then automatic control resumes.')}
         {field(
@@ -128,7 +161,12 @@ export default function AlertSettingsScreen() {
         {field('ammonia_hysteresis', 'Ammonia margin (ppm)', '')}
       </Card>
 
-      <Button label="Save settings" icon="content-save-outline" loading={form.formState.isSubmitting} onPress={() => void submit()} />
+      <Button
+        label="Save settings"
+        icon="content-save-outline"
+        loading={form.formState.isSubmitting}
+        onPress={() => void submit()}
+      />
       {settings.data ? (
         <Text variant="caption" color="textMuted" align="center">
           Last changed {formatDateTime(settings.data.updated_at)}

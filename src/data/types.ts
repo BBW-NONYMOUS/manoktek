@@ -117,7 +117,10 @@ export interface UpdateUserInput {
   role?: Role;
 }
 
-export type ProfilePrefs = Pick<Profile, 'full_name' | 'contact_number' | 'notify_moderate' | 'notify_device' | 'language'>;
+export type ProfilePrefs = Pick<
+  Profile,
+  'full_name' | 'contact_number' | 'notify_moderate' | 'notify_device' | 'language'
+>;
 
 export interface HistoryFilter {
   deviceIds: string[];
@@ -126,10 +129,4 @@ export interface HistoryFilter {
 }
 
 /** Tables the realtime layer reports changes for (used to invalidate queries). */
-export type ChangeSource =
-  | 'readings'
-  | 'alerts'
-  | 'devices'
-  | 'actuator_logs'
-  | 'actuator_commands'
-  | 'device_events';
+export type ChangeSource = 'readings' | 'alerts' | 'devices' | 'actuator_logs' | 'actuator_commands' | 'device_events';

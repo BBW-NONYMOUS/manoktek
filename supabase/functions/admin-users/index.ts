@@ -66,7 +66,8 @@ serve(async (req) => {
 
   switch (body.action) {
     case 'create': {
-      if (!EMAIL_RE.test(body.email ?? '')) throw new HttpError(400, 'Enter a valid email address');
+      const email = (body.email ?? '').trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Enter a valid email address');
       if (!USERNAME_RE.test(body.username ?? '')) {
         throw new HttpError(400, 'Username must be 3–40 letters, numbers, dots, dashes or underscores');
       }
@@ -78,7 +79,7 @@ serve(async (req) => {
       if (taken) throw new HttpError(409, 'That username is already taken');
 
       const { data, error } = await db.auth.admin.createUser({
-        email: body.email.trim().toLowerCase(),
+        email,
         password: body.password,
         email_confirm: true,
         user_metadata: {
@@ -111,10 +112,17 @@ serve(async (req) => {
           throw new HttpError(400, 'You cannot remove your own administrator role');
         }
         patch.role = body.role;
-        await db.auth.admin.updateUserById(body.user_id, { app_metadata: { role: body.role } });
       }
+      if (Object.keys(patch).length === 0) throw new HttpError(400, 'Nothing to update');
+
+      // The profile is what RLS checks (is_admin), so it is saved first; a rejected
+      // username then leaves the auth role untouched instead of half-applied.
       const { data, error } = await db.from('profiles').update(patch).eq('id', body.user_id).select('*').single();
       if (error) throw new HttpError(400, error.code === '23505' ? 'That username is already taken' : error.message);
+      if (body.role !== undefined) {
+        const { error: roleErr } = await db.auth.admin.updateUserById(body.user_id, { app_metadata: { role: body.role } });
+        if (roleErr) throw new HttpError(500, `Role saved, but the login token could not be updated: ${roleErr.message}`);
+      }
       return json({ profile: data });
     }
 

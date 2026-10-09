@@ -30,7 +30,12 @@ export default function WelcomeScreen() {
         </View>
       </View>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 120 }]}>
-        <Pressable onPress={start} accessibilityRole="button" accessibilityLabel={t('onboarding.getStarted')} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+        <Pressable
+          onPress={start}
+          accessibilityRole="button"
+          accessibilityLabel={t('onboarding.getStarted')}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        >
           <Text style={styles.buttonText}>{t('onboarding.getStarted')}</Text>
           <Icon name="arrow-right" size={28} color={colors.accent} />
         </Pressable>

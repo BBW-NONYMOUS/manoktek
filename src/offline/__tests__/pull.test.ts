@@ -89,11 +89,32 @@ describe('pull', () => {
 
   it('changes still waiting to be sent are put back after a download', async () => {
     await putRecords(db, 'alerts', [
-      { id: '5', device_id: 'd1', ts: iso(60_000), data: { id: 5, device_id: 'd1', created_at: iso(60_000), updated_at: iso(60_000), status: 'unread' } },
+      {
+        id: '5',
+        device_id: 'd1',
+        ts: iso(60_000),
+        data: { id: 5, device_id: 'd1', created_at: iso(60_000), updated_at: iso(60_000), status: 'unread' },
+      },
     ]);
-    await enqueue(db, { clientId: 'c1', kind: 'ack_alert', entity: 'alert:5', payload: { id: 5, userId: 'u1' }, base: null, queuedAt: iso(0) });
+    await enqueue(db, {
+      clientId: 'c1',
+      kind: 'ack_alert',
+      entity: 'alert:5',
+      payload: { id: 5, userId: 'u1' },
+      base: null,
+      queuedAt: iso(0),
+    });
     const { fetchPage } = server({
-      alerts: [{ id: 5, device_id: 'd1', created_at: iso(60_000), updated_at: iso(30_000), status: 'unread', message: 'changed on server' }],
+      alerts: [
+        {
+          id: 5,
+          device_id: 'd1',
+          created_at: iso(60_000),
+          updated_at: iso(30_000),
+          status: 'unread',
+          message: 'changed on server',
+        },
+      ],
     });
 
     await pull(db, fetchPage, { userId: 'u1', now: NOW });

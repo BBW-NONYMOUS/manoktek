@@ -15,12 +15,20 @@ describe('validateBands', () => {
 
   it('rejects gaps', () => {
     const bands = base.map((b, i) => (i === 1 ? { ...b, min_value: 16 } : b));
-    expect(validateBands('ammonia', bands).map((i) => i.message).join()).toMatch(/Gap/);
+    expect(
+      validateBands('ammonia', bands)
+        .map((i) => i.message)
+        .join(),
+    ).toMatch(/Gap/);
   });
 
   it('rejects overlaps', () => {
     const bands = base.map((b, i) => (i === 2 ? { ...b, min_value: 20 } : b));
-    expect(validateBands('ammonia', bands).map((i) => i.message).join()).toMatch(/Overlaps/);
+    expect(
+      validateBands('ammonia', bands)
+        .map((i) => i.message)
+        .join(),
+    ).toMatch(/Overlaps/);
   });
 
   it('rejects min >= max', () => {

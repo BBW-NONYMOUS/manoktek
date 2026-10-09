@@ -1,4 +1,11 @@
-import { sortBands, validateBands, type BandIssue, type Parameter, type RiskLevel, type ThresholdBand } from '@/shared/risk';
+import {
+  sortBands,
+  validateBands,
+  type BandIssue,
+  type Parameter,
+  type RiskLevel,
+  type ThresholdBand,
+} from '@/shared/risk';
 
 /** Editable band: numbers stay strings while typing; '' means open-ended. */
 export interface DraftBand {

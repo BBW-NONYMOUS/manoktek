@@ -30,7 +30,8 @@ export function isRetryable(error: ErrorLike, status: number | undefined): boole
 /** Plain-language message for a refused change. */
 export function friendlyMessage(error: ErrorLike, kind: OutboxRow['kind']): string {
   if (error.code === '42501') return 'You do not have permission to do this.';
-  if (error.code === '23505' && kind === 'save_device') return 'That device name, or that position in this house, is already used.';
+  if (error.code === '23505' && kind === 'save_device')
+    return 'That device name, or that position in this house, is already used.';
   if (error.code === '23505' && kind === 'save_house') return 'A poultry house with these details already exists.';
   if (error.code === '23503') return 'Something this change depends on no longer exists.';
   return error.message || 'The server refused this change.';

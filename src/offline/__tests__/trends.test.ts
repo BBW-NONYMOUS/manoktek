@@ -29,12 +29,23 @@ describe('local trends', () => {
       NOW,
     );
     const last = points[points.length - 1];
-    expect(last).toEqual({ bucket_start: '2026-10-08T06:00:00.000Z', min_value: 30, avg_value: 30.63, max_value: 31.255, sample_count: 2 });
+    expect(last).toEqual({
+      bucket_start: '2026-10-08T06:00:00.000Z',
+      min_value: 30,
+      avg_value: 30.63,
+      max_value: 31.255,
+      sample_count: 2,
+    });
     expect(points[0]).toMatchObject({ min_value: null, avg_value: null, max_value: null, sample_count: 0 });
   });
 
   it('ammonia below detection counts as 0 ppm', () => {
-    const points = computeTrends([{ recorded_at: '2026-10-08T06:00:00Z', validation_status: 'valid', ammonia_ppm: null }], 'ammonia', 'day', NOW);
+    const points = computeTrends(
+      [{ recorded_at: '2026-10-08T06:00:00Z', validation_status: 'valid', ammonia_ppm: null }],
+      'ammonia',
+      'day',
+      NOW,
+    );
     expect(points[points.length - 1]).toMatchObject({ avg_value: 0, sample_count: 1 });
   });
 

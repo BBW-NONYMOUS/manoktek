@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 import { z } from 'zod';
 
 import { Banner, Button, SheetLayout, Text, TextField } from '@/components';
-import { ApiError } from '@/data';
+import { api, ApiError } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { fonts, makeStyles } from '@/theme';
@@ -34,6 +34,7 @@ export default function SignUpScreen() {
   const styles = useStyles();
   const { signUp } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [confirmationSent, setConfirmationSent] = useState(false);
 
   const { control, handleSubmit, formState, setFocus } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -42,6 +43,7 @@ export default function SignUpScreen() {
 
   const submit = handleSubmit(async (v) => {
     setError(null);
+    setConfirmationSent(false);
     try {
       await signUp({
         username: v.username,
@@ -49,6 +51,7 @@ export default function SignUpScreen() {
         contact_number: v.contact ? v.contact.replace(/[\s-]/g, '') : null,
         password: v.password,
       });
+      if (!(await api.getSession())) setConfirmationSent(true);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.errorTitle'));
     }
@@ -63,6 +66,7 @@ export default function SignUpScreen() {
           {t('signup.title')}
         </Text>
         {error ? <Banner tone="danger" icon="alert-circle-outline" message={error} /> : null}
+        {confirmationSent ? <Banner tone="info" icon="email-outline" message={t('signup.confirmEmail')} /> : null}
 
         <View style={styles.fields}>
           <Controller
@@ -149,9 +153,18 @@ export default function SignUpScreen() {
           />
         </View>
 
-        <Button label={formState.isSubmitting ? t('signup.submitting') : t('signup.submit')} loading={formState.isSubmitting} onPress={() => void submit()} />
+        <Button
+          label={formState.isSubmitting ? t('signup.submitting') : t('signup.submit')}
+          loading={formState.isSubmitting}
+          onPress={() => void submit()}
+        />
 
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))} accessibilityRole="link" hitSlop={8} style={styles.linkHit}>
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
+          accessibilityRole="link"
+          hitSlop={8}
+          style={styles.linkHit}
+        >
           <Text variant="label" align="center">
             {t('signup.haveAccount')}{' '}
             <Text variant="label" color="link" style={styles.underline}>
@@ -175,7 +188,12 @@ const useStyles = makeStyles((t) =>
       textShadowOffset: { width: 0, height: 4 },
       textShadowRadius: 4,
     },
-    fields: { gap: t.spacing.xxl, paddingHorizontal: t.spacing.md, marginTop: t.spacing.sm, marginBottom: t.spacing.lg },
+    fields: {
+      gap: t.spacing.xxl,
+      paddingHorizontal: t.spacing.md,
+      marginTop: t.spacing.sm,
+      marginBottom: t.spacing.lg,
+    },
     linkHit: { minHeight: 40, justifyContent: 'center' },
     underline: { textDecorationLine: 'underline' },
   }),

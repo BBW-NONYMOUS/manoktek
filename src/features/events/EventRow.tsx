@@ -50,13 +50,19 @@ export function EventRow({ item, where }: EventRowProps) {
             ? colors.risk.moderate
             : colors.status.syncing;
       title = t(`events.type.${e.event_type}`);
-      const span = e.ended_at ? t('events.gapDuration', { from: formatDateTime(e.started_at), to: formatTime(e.ended_at) }) : null;
+      const span = e.ended_at
+        ? t('events.gapDuration', { from: formatDateTime(e.started_at), to: formatTime(e.ended_at) })
+        : null;
       detail = [e.details, span].filter(Boolean).join(' · ') || null;
     }
   }
 
   return (
-    <View style={styles.row} accessible accessibilityLabel={[title, detail, where, formatDateTime(item.at)].filter(Boolean).join('. ')}>
+    <View
+      style={styles.row}
+      accessible
+      accessibilityLabel={[title, detail, where, formatDateTime(item.at)].filter(Boolean).join('. ')}
+    >
       <View style={[styles.icon, { backgroundColor: tone.bg }]}>
         <Icon name={icon} size={20} color={tone.fg} />
       </View>

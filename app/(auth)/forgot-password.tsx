@@ -16,7 +16,10 @@ import { fonts, makeStyles } from '@/theme';
  */
 const emailSchema = z.object({ email: z.string().trim().min(1, 'validation.required').email('validation.email') });
 const resetSchema = z.object({
-  code: z.string().trim().regex(/^\d{6}$/, 'validation.code'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'validation.code'),
   password: z.string().min(8, 'validation.passwordMin'),
 });
 
@@ -27,8 +30,14 @@ export default function ForgotPasswordScreen() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const emailForm = useForm<z.infer<typeof emailSchema>>({ resolver: zodResolver(emailSchema), defaultValues: { email: '' } });
-  const resetForm = useForm<z.infer<typeof resetSchema>>({ resolver: zodResolver(resetSchema), defaultValues: { code: '', password: '' } });
+  const emailForm = useForm<z.infer<typeof emailSchema>>({
+    resolver: zodResolver(emailSchema),
+    defaultValues: { email: '' },
+  });
+  const resetForm = useForm<z.infer<typeof resetSchema>>({
+    resolver: zodResolver(resetSchema),
+    defaultValues: { code: '', password: '' },
+  });
 
   const sendCode = emailForm.handleSubmit(async (v) => {
     setError(null);
@@ -65,7 +74,9 @@ export default function ForgotPasswordScreen() {
         </View>
       ) : !email ? (
         <View style={styles.card}>
-          <Text color="textMuted" align="center">{t('auth.reset.intro')}</Text>
+          <Text color="textMuted" align="center">
+            {t('auth.reset.intro')}
+          </Text>
           <Controller
             control={emailForm.control}
             name="email"
@@ -82,11 +93,18 @@ export default function ForgotPasswordScreen() {
               />
             )}
           />
-          <Button label={t('auth.reset.sendCode')} onPress={() => void sendCode()} loading={emailForm.formState.isSubmitting} icon="email-fast-outline" />
+          <Button
+            label={t('auth.reset.sendCode')}
+            onPress={() => void sendCode()}
+            loading={emailForm.formState.isSubmitting}
+            icon="email-fast-outline"
+          />
         </View>
       ) : (
         <View style={styles.card}>
-          <Text color="textMuted" align="center">{t('auth.reset.codeSent', { email })}</Text>
+          <Text color="textMuted" align="center">
+            {t('auth.reset.codeSent', { email })}
+          </Text>
           <Controller
             control={resetForm.control}
             name="code"
@@ -118,7 +136,12 @@ export default function ForgotPasswordScreen() {
               />
             )}
           />
-          <Button label={t('auth.reset.submit')} onPress={() => void reset()} loading={resetForm.formState.isSubmitting} icon="lock-reset" />
+          <Button
+            label={t('auth.reset.submit')}
+            onPress={() => void reset()}
+            loading={resetForm.formState.isSubmitting}
+            icon="lock-reset"
+          />
         </View>
       )}
 

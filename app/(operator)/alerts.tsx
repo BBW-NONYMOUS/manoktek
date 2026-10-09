@@ -25,16 +25,18 @@ export default function AlertsScreen() {
 
   const items = useMemo(() => {
     const all = pages.data?.pages.flat() ?? [];
-    return groupByDay(all.filter((a) => matchesFilter(a, filter)), now);
+    return groupByDay(
+      all.filter((a) => matchesFilter(a, filter)),
+      now,
+    );
   }, [pages.data, filter, now]);
 
-  const stickyHeaderIndices = useMemo(
-    () => items.flatMap((it, i) => (it.kind === 'header' ? [i] : [])),
-    [items],
-  );
+  const stickyHeaderIndices = useMemo(() => items.flatMap((it, i) => (it.kind === 'header' ? [i] : [])), [items]);
 
   const acknowledge = (id: number) =>
-    ack.mutate(id, { onError: (e) => Alert.alert(t('common.errorTitle'), e instanceof ApiError ? e.message : String(e)) });
+    ack.mutate(id, {
+      onError: (e) => Alert.alert(t('common.errorTitle'), e instanceof ApiError ? e.message : String(e)),
+    });
 
   const header = (
     <View style={styles.filters}>
@@ -67,7 +69,11 @@ export default function AlertsScreen() {
         stickyHeaderIndices={stickyHeaderIndices}
         ListHeaderComponent={header}
         refreshControl={
-          <RefreshControl refreshing={pages.isRefetching && !pages.isFetchingNextPage} onRefresh={() => void pages.refetch()} colors={[colors.primary]} />
+          <RefreshControl
+            refreshing={pages.isRefetching && !pages.isFetchingNextPage}
+            onRefresh={() => void pages.refetch()}
+            colors={[colors.primary]}
+          />
         }
         renderItem={({ item }) =>
           item.kind === 'header' ? (
@@ -86,7 +92,14 @@ export default function AlertsScreen() {
         }
         ListEmptyComponent={
           pages.error ? (
-            <EmptyState tone="error" icon="cloud-off-outline" title={t('common.errorTitle')} message={pages.error.message} actionLabel={t('common.retry')} onAction={() => pages.refetch()} />
+            <EmptyState
+              tone="error"
+              icon="cloud-off-outline"
+              title={t('common.errorTitle')}
+              message={pages.error.message}
+              actionLabel={t('common.retry')}
+              onAction={() => pages.refetch()}
+            />
           ) : (
             <EmptyState icon="bell-check-outline" title={t('alerts.empty')} message={t('alerts.emptyHint')} />
           )
@@ -94,7 +107,12 @@ export default function AlertsScreen() {
         ListFooterComponent={
           pages.hasNextPage ? (
             <View style={styles.pad}>
-              <Button label={t('alerts.loadMore')} variant="ghost" loading={pages.isFetchingNextPage} onPress={() => void pages.fetchNextPage()} />
+              <Button
+                label={t('alerts.loadMore')}
+                variant="ghost"
+                loading={pages.isFetchingNextPage}
+                onPress={() => void pages.fetchNextPage()}
+              />
             </View>
           ) : (
             <View style={styles.footerSpace} />

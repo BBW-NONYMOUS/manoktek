@@ -50,7 +50,11 @@ export function NodeSelector({ options, selected, onSelect, label }: NodeSelecto
             >
               {/* icon sits on its own light disc so it stays visible on the selected (green) pill */}
               <View style={[styles.dot, { backgroundColor: o.offline ? colors.surfaceMuted : c.bg }]}>
-                <Icon name={o.offline ? 'wifi-off' : RISK_ICON[key]} size={18} color={o.offline ? colors.textMuted : c.fg} />
+                <Icon
+                  name={o.offline ? 'wifi-off' : RISK_ICON[key]}
+                  size={18}
+                  color={o.offline ? colors.textMuted : c.fg}
+                />
               </View>
               <Text variant="bodyStrong" color={active ? colors.onPrimary : 'text'}>
                 {o.label}

@@ -60,7 +60,11 @@ export class SyncEngine {
   /** Signed in: use this user's local data (another account's is erased first). */
   start(userId: string): Promise<void> {
     if (this.starting?.userId === userId) return this.starting.done;
-    const done = this.doStart(userId);
+    const done = this.doStart(userId).catch((e) => {
+      // Let the next start() try again (e.g. the database could not be opened).
+      if (this.starting?.done === done) this.starting = null;
+      throw e;
+    });
     this.starting = { userId, done };
     return done;
   }
@@ -91,8 +95,9 @@ export class SyncEngine {
   }
 
   /** Resolves once the first download after sign-in has finished (or failed). */
-  whenReady(): Promise<void> {
-    return this.firstSync ?? Promise.resolve();
+  async whenReady(): Promise<void> {
+    await this.starting?.done.catch(() => undefined);
+    await this.firstSync;
   }
 
   onChange(listener: Listener): () => void {
@@ -128,7 +133,8 @@ export class SyncEngine {
     const row = await getOutboxRow(db, clientId);
     await this.refreshStatus();
     void this.sync(); // download the server's view (and roll back anything refused)
-    if (!row) return sent.has(clientId) ? { status: 'sent', value: sent.get(clientId) } : { status: 'sent', value: null };
+    if (!row)
+      return sent.has(clientId) ? { status: 'sent', value: sent.get(clientId) } : { status: 'sent', value: null };
     if (row.status === 'failed') return { status: 'failed', error: row.error ?? '', code: row.error_code };
     if (row.status === 'conflict') return { status: 'conflict', server: row.server };
     return { status: 'pending' };
@@ -176,7 +182,11 @@ export class SyncEngine {
 
   private async pushPhase(db: LocalDb): Promise<Map<string, unknown>> {
     if (!this.userId || !this.deps.isOnline()) return new Map();
-    const report = await push(db, { send: this.deps.send, now: this.now(), commandMaxAgeMs: await commandMaxAgeMs(db) });
+    const report = await push(db, {
+      send: this.deps.send,
+      now: this.now(),
+      commandMaxAgeMs: await commandMaxAgeMs(db),
+    });
     return report.sent;
   }
 

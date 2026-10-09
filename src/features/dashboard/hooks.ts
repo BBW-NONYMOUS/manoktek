@@ -63,7 +63,9 @@ export function useHouseView(now: number) {
 
   const views: NodeView[] = useMemo(() => {
     if (!house || !thresholds.data) return [];
-    return sortNodes((nodes.data ?? []).filter((n) => n.house_id === house.id).map((n) => toNodeView(n, thresholds.data, now)));
+    return sortNodes(
+      (nodes.data ?? []).filter((n) => n.house_id === house.id).map((n) => toNodeView(n, thresholds.data, now)),
+    );
   }, [house, nodes.data, thresholds.data, now]);
 
   const summary = useMemo(() => summarizeHouse(views), [views]);

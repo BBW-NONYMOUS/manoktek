@@ -26,6 +26,7 @@ port = 54323
 [auth]
 enabled = true
 site_url = "manoktek://"
+additional_redirect_urls = ["manoktek:///auth/callback"]
 # Operators can self-register from the app's Sign Up screen. handle_new_user()
 # ignores any role in user metadata, so a new account is always an Operator
 # with no sensors until an administrator assigns them. Administrators are

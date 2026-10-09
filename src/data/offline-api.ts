@@ -12,8 +12,15 @@ import * as Crypto from 'expo-crypto';
 import { t } from '@/i18n';
 import { getRecord, listRecords, type LocalDb } from '@/offline/db';
 import { syncEngine } from '@/offline';
-import { applyLocal, currentVersion, removePlaceholder } from '@/offline/ops';
-import { enqueue, getOutboxRow, pendingForEntity, removeOutboxRow, type OpKind, type OpPayloads } from '@/offline/outbox';
+import { applyLocal, currentVersion, removePlaceholder, storeProfile } from '@/offline/ops';
+import {
+  enqueue,
+  getOutboxRow,
+  pendingForEntity,
+  removeOutboxRow,
+  type OpKind,
+  type OpPayloads,
+} from '@/offline/outbox';
 import { LOCAL_WINDOW_MS } from '@/offline/tables';
 import { computeTrends, isLocalPeriod, trendWindow } from '@/offline/trends';
 
@@ -141,7 +148,10 @@ async function write<K extends OpKind, T>(
       await removeOutboxRow(local, clientId);
       await syncEngine.refreshStatus();
       if (outcome.status === 'conflict') throw new ApiError(t('sync.conflictNow'), 'conflict');
-      throw new ApiError(outcome.code === 'expired' ? t('sync.commandExpired') : outcome.error, outcome.code ?? undefined);
+      throw new ApiError(
+        outcome.code === 'expired' ? t('sync.commandExpired') : outcome.error,
+        outcome.code ?? undefined,
+      );
     }
   }
 }
@@ -173,6 +183,13 @@ export const offlineApi: ManokApi = {
     return remote.getMyProfile(); // first launch: nothing downloaded yet
   },
 
+  async setMyAvatar(jpeg) {
+    requireOnline();
+    const profile = await remote.setMyAvatar(jpeg);
+    await storeProfile(await db(), profile);
+    return profile;
+  },
+
   updateMyProfile: async (prefs) => {
     const userId = await me();
     return write(
@@ -194,15 +211,14 @@ export const offlineApi: ManokApi = {
     const nodes = await listRecords<NodeStatus>(await ready(), 'latest_node_status');
     return nodes.sort(
       (a, b) =>
-        a.house_name.localeCompare(b.house_name) || LOCATION_ORDER.indexOf(a.node_location) - LOCATION_ORDER.indexOf(b.node_location),
+        a.house_name.localeCompare(b.house_name) ||
+        LOCATION_ORDER.indexOf(a.node_location) - LOCATION_ORDER.indexOf(b.node_location),
     );
   },
 
   async getThresholds() {
     const rows = await listRecords<ThresholdRow>(await ready(), 'thresholds');
-    return rows
-      .sort((a, b) => PARAMETER_ORDER.indexOf(a.parameter) - PARAMETER_ORDER.indexOf(b.parameter))
-      .map(toBand);
+    return rows.sort((a, b) => PARAMETER_ORDER.indexOf(a.parameter) - PARAMETER_ORDER.indexOf(b.parameter)).map(toBand);
   },
 
   async getActuatorStates(deviceId) {
@@ -215,7 +231,9 @@ export const offlineApi: ManokApi = {
       deviceIds: [deviceId],
       since: new Date(Date.now() - 10 * 60_000).toISOString(),
     });
-    const queued = (await listRecords<ActuatorCommand>(local, 'actuator_commands', { deviceIds: [deviceId] })).filter((c) => c.id < 0);
+    const queued = (await listRecords<ActuatorCommand>(local, 'actuator_commands', { deviceIds: [deviceId] })).filter(
+      (c) => c.id < 0,
+    );
     const all = new Map([...recent, ...queued].map((c) => [c.id, c]));
     return [...all.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
   },
@@ -271,7 +289,10 @@ export const offlineApi: ManokApi = {
     const local = await ready();
     const { start } = trendWindow(period, Date.now());
     const tbl = parameter === 'ammonia' ? 'ammonia_readings' : 'dht22_readings';
-    const readings = await listRecords<DhtReading | AmmoniaReading>(local, tbl, { deviceIds, since: new Date(start).toISOString() });
+    const readings = await listRecords<DhtReading | AmmoniaReading>(local, tbl, {
+      deviceIds,
+      since: new Date(start).toISOString(),
+    });
     return computeTrends(readings, parameter, period, Date.now());
   },
 
@@ -280,16 +301,40 @@ export const offlineApi: ManokApi = {
       filter.since,
       async () => {
         const local = await ready();
-        const q = { deviceIds: filter.deviceIds, since: filter.since, until: filter.until, order: 'desc' as const, limit: 200 };
+        const q = {
+          deviceIds: filter.deviceIds,
+          since: filter.since,
+          until: filter.until,
+          order: 'desc' as const,
+          limit: 200,
+        };
         const [alerts, logs, events] = await Promise.all([
           listRecords<AlertRow>(local, 'alerts', q),
           listRecords<ActuatorLog>(local, 'actuator_logs', q),
           listRecords<DeviceEvent>(local, 'device_events', q),
         ]);
         const items: EventLogItem[] = [
-          ...alerts.map((a) => ({ kind: 'alert' as const, id: `a${a.id}`, at: a.created_at, deviceId: a.device_id, alert: a })),
-          ...logs.map((l) => ({ kind: 'actuator' as const, id: `l${l.id}`, at: l.executed_at, deviceId: l.device_id, log: l })),
-          ...events.map((e) => ({ kind: 'device' as const, id: `e${e.id}`, at: e.started_at, deviceId: e.device_id, event: e })),
+          ...alerts.map((a) => ({
+            kind: 'alert' as const,
+            id: `a${a.id}`,
+            at: a.created_at,
+            deviceId: a.device_id,
+            alert: a,
+          })),
+          ...logs.map((l) => ({
+            kind: 'actuator' as const,
+            id: `l${l.id}`,
+            at: l.executed_at,
+            deviceId: l.device_id,
+            log: l,
+          })),
+          ...events.map((e) => ({
+            kind: 'device' as const,
+            id: `e${e.id}`,
+            at: e.started_at,
+            deviceId: e.device_id,
+            event: e,
+          })),
         ];
         return items.sort((a, b) => b.at.localeCompare(a.at));
       },
@@ -297,7 +342,7 @@ export const offlineApi: ManokApi = {
     );
   },
 
-  registerPushToken: (token, platform) => remote.registerPushToken(token, platform),
+  registerPushToken: (token, platform, muted) => remote.registerPushToken(token, platform, muted),
   removePushToken: (token) => remote.removePushToken(token),
 
   // ---- admin -----------------------------------------------------------------------
@@ -362,7 +407,8 @@ export const offlineApi: ManokApi = {
       'save_thresholds',
       `thresholds:${parameter}`,
       { parameter, bands: clean, userId },
-      async (local) => (await listRecords<ThresholdRow>(local, 'thresholds')).filter((r) => r.parameter === parameter).map(toBand),
+      async (local) =>
+        (await listRecords<ThresholdRow>(local, 'thresholds')).filter((r) => r.parameter === parameter).map(toBand),
       (v) => (v as ThresholdRow[]).map(toBand),
     );
   },
@@ -402,7 +448,13 @@ export const offlineApi: ManokApi = {
       filter.since,
       async () => {
         const local = await ready();
-        const q = { deviceIds: filter.deviceIds, since: filter.since, until: filter.until, order: 'desc' as const, limit: 500 };
+        const q = {
+          deviceIds: filter.deviceIds,
+          since: filter.since,
+          until: filter.until,
+          order: 'desc' as const,
+          limit: 500,
+        };
         const [dht, nh3] = await Promise.all([
           listRecords<DhtReading>(local, 'dht22_readings', q),
           listRecords<AmmoniaReading>(local, 'ammonia_readings', q),

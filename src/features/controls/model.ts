@@ -5,7 +5,11 @@ import type { ActuatorCommand, ActuatorType } from '@/data/types';
 const RESULT_VISIBLE_MS = 60_000;
 
 /** pending → executed / failed / expired, for the newest command of one actuator. */
-export function feedbackFor(commands: ActuatorCommand[], actuator: ActuatorType, now = Date.now()): CommandFeedback | null {
+export function feedbackFor(
+  commands: ActuatorCommand[],
+  actuator: ActuatorType,
+  now = Date.now(),
+): CommandFeedback | null {
   const latest = commands
     .filter((c) => c.actuator_type === actuator)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -35,7 +39,8 @@ export function feedbackFor(commands: ActuatorCommand[], actuator: ActuatorType,
 /** When a manual override is active, until when (ISO) — automatic control resumes afterwards. */
 export function overrideUntil(commands: ActuatorCommand[], actuator: ActuatorType, now = Date.now()): string | null {
   const active = commands.find(
-    (c) => c.actuator_type === actuator && c.status === 'executed' && c.override_until && Date.parse(c.override_until) > now,
+    (c) =>
+      c.actuator_type === actuator && c.status === 'executed' && c.override_until && Date.parse(c.override_until) > now,
   );
   return active?.override_until ?? null;
 }

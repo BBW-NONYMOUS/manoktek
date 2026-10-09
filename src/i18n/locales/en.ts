@@ -64,7 +64,8 @@ const en = {
       'The fan and heat lamp are both on. Please check the house in person: look for wet litter and make sure the chicks are warm.',
     temperature: {
       high: {
-        moderate: 'Open the curtains and check that the exhaust fan is running. Make sure drinkers are full of clean water.',
+        moderate:
+          'Open the curtains and check that the exhaust fan is running. Make sure drinkers are full of clean water.',
         high: 'Cool the house now: open all curtains, keep the fans on, and give cool, clean water. Avoid feeding during the hottest hours.',
       },
       low: {
@@ -138,13 +139,16 @@ const en = {
     failed: 'Failed: %{reason}',
     expired: 'The sensor did not respond. Try again.',
     offlineDisabled: 'Remote control is off because this sensor is offline. Check its power and Wi-Fi.',
-    phoneOfflineDisabled: 'Remote control is off because this phone has no internet. The sensor still runs the fan and lamp on its own.',
+    phoneOfflineDisabled:
+      'Remote control is off because this phone has no internet. The sensor still runs the fan and lamp on its own.',
     queued: 'Waiting for internet — sends automatically, or is cancelled at %{time}',
-    queuedConfirm: 'This phone has no internet. The command is sent when the internet comes back, or cancelled if that takes more than %{minutes} minutes.',
+    queuedConfirm:
+      'This phone has no internet. The command is sent when the internet comes back, or cancelled if that takes more than %{minutes} minutes.',
     manualOnly: 'Manual only',
     manualUntil: 'Manual until %{time}, then automatic',
     noActivity: 'No activity yet',
-    autoHelp: 'The fan turns on by itself when it is too hot, too damp, or ammonia is high. The heat lamp turns on when it is too cold.',
+    autoHelp:
+      'The fan turns on by itself when it is too hot, too damp, or ammonia is high. The heat lamp turns on when it is too cold.',
     a11yToggle: '%{name} is %{state}. Double tap to turn %{next}.',
   },
   history: {
@@ -232,6 +236,18 @@ const en = {
     notifyHighHint: 'Always on — these are dangerous for the chicks.',
     notifyModerate: 'Moderate risk warnings',
     notifyDevice: 'Sensor and device problems',
+    photo: {
+      title: 'Profile photo',
+      add: 'Add photo',
+      change: 'Change photo',
+      take: 'Take photo',
+      choose: 'Choose from gallery',
+      remove: 'Remove photo',
+      removeConfirm: 'Remove your profile photo?',
+      uploading: 'Uploading…',
+      cameraDenied:
+        'ManokTek is not allowed to use the camera. Turn it on in your phone settings, or choose a photo from the gallery.',
+    },
   },
   language: { en: 'English', fil: 'Filipino', ceb: 'Bisaya (Cebuano)' },
   auth: {
@@ -276,7 +292,8 @@ const en = {
     paramsTitle: 'What we measure',
     temperature: 'Temperature — how hot or cold the house is. Safe: 28–32 °C.',
     humidity: 'Humidity — how damp the air is. Safe: 50–70%.',
-    ammonia: 'Ammonia — the sharp smell from wet litter and droppings. It hurts the chicks’ eyes and lungs. Safe: 15 ppm or less.',
+    ammonia:
+      'Ammonia — the sharp smell from wet litter and droppings. It hurts the chicks’ eyes and lungs. Safe: 15 ppm or less.',
     autoTitle: 'Fans and lights',
     autoBody:
       'The exhaust fan turns on by itself when it is too hot, too damp, or ammonia is high. The heat lamp turns on when it is too cold. The LED light is only turned on by hand.',
@@ -284,11 +301,18 @@ const en = {
     offlineBody:
       'The sensor keeps measuring and controlling the fan and lamp on its own, and uploads its saved data when the internet comes back. You cannot control it remotely while it is offline.',
     gapTitle: 'Gaps in the charts',
-    gapBody: 'A break in a chart line means no data was recorded, for example during a power outage. ManokTek never fills gaps with guessed values.',
+    gapBody:
+      'A break in a chart line means no data was recorded, for example during a power outage. ManokTek never fills gaps with guessed values.',
     note: 'Safe ranges shown are the defaults. Your administrator may adjust them.',
   },
   push: {
-    channels: { critical: 'Critical alerts', warnings: 'Warnings', device: 'Device status' },
+    channels: {
+      critical: 'Critical alerts',
+      warnings: 'Warnings',
+      device: 'Device status',
+      criticalSilent: 'Critical alerts (muted)',
+      warningsSilent: 'Warnings (muted)',
+    },
   },
   brand: {
     tagline: 'Where Manok Meets Technology',
@@ -320,15 +344,22 @@ const en = {
     welcomeBack: 'Welcome Back!',
     notYou: 'Not you? Switch account',
     google: 'Sign in to Google',
-    googleUnavailable: 'To sign in with Google, open the installed ManokTek app on your phone. For now, you can log in with your email and password.',
-    googleExpoGo: 'Google sign-in cannot run inside Expo Go. Install and open the ManokTek development app to use Google sign-in. You can still log in here with your email and password.',
-    googlePlayServices: 'Google Play services is missing or out of date on this phone. Update it from the Play Store, or log in with your email and password.',
-    googleConfig: 'Google sign-in is not set up for this version of the app yet. Please log in with your email and password.',
+    googleUnavailable:
+      'To sign in with Google, open the installed ManokTek app on your phone. For now, you can log in with your email and password.',
+    googleExpoGo:
+      'Google sign-in cannot run inside Expo Go. Install and open the ManokTek development app to use Google sign-in. You can still log in here with your email and password.',
+    googlePlayServices:
+      'Google Play services is missing or out of date on this phone. Update it from the Play Store, or log in with your email and password.',
+    googleConfig:
+      'Google sign-in is not set up for this version of the app yet. Please log in with your email and password.',
     googleFailed: 'Google sign-in did not work. Check your internet connection and try again.',
     noAccount: 'Don’t have an account?',
     signUp: 'Sign up',
   },
   signup: {
+    confirmEmail: 'Check your email and tap the confirmation link to finish creating your account.',
+    verificationFailed:
+      'This confirmation link is incomplete or has expired. If you already confirmed your email, log in with your email and password.',
     title: 'Create Account',
     username: 'Username',
     email: 'Email',
@@ -391,8 +422,10 @@ const en = {
     title: 'FAQ',
     gettingStarted: {
       title: 'Getting Started',
-      whatIs: 'What is ManokTek? A smart farming app that uses IoT sensors to monitor your poultry farm’s temperature, humidity, and ammonia levels 24/7.',
-      account: 'Who sets up my sensors? Your administrator registers your poultry house and assigns its sensors to your account.',
+      whatIs:
+        'What is ManokTek? A smart farming app that uses IoT sensors to monitor your poultry farm’s temperature, humidity, and ammonia levels 24/7.',
+      account:
+        'Who sets up my sensors? Your administrator registers your poultry house and assigns its sensors to your account.',
     },
     monitoring: {
       title: 'Monitoring & Alerts',
@@ -417,7 +450,8 @@ const en = {
     },
     troubleshooting: {
       title: 'Troubleshooting',
-      notUpdating: 'Why are my sensor readings not updating? Please check your smartphone’s internet connection and ensure the physical sensors are powered on and connected to Wi-Fi.',
+      notUpdating:
+        'Why are my sensor readings not updating? Please check your smartphone’s internet connection and ensure the physical sensors are powered on and connected to Wi-Fi.',
     },
     expand: 'Show %{section}',
     collapse: 'Hide %{section}',
@@ -425,10 +459,14 @@ const en = {
   sync: {
     title: 'Sync issues',
     pending: { one: '1 change waiting to sync', other: '%{count} changes waiting to sync' },
-    issues: { one: '1 change was not synced — tap to review', other: '%{count} changes were not synced — tap to review' },
+    issues: {
+      one: '1 change was not synced — tap to review',
+      other: '%{count} changes were not synced — tap to review',
+    },
     lastSync: 'Last synced %{time}',
     needsInternet: 'This needs an internet connection. Try again when the phone is online.',
-    conflictNow: 'Someone else changed this while you were editing. The latest version is now shown — check it and save again.',
+    conflictNow:
+      'Someone else changed this while you were editing. The latest version is now shown — check it and save again.',
     commandExpired: 'Not sent: the command waited too long for internet. Check the current state and try again.',
     notOnPhone: 'This is not saved on this phone yet. Connect to the internet and try again.',
     empty: 'Everything is synced.',
@@ -458,7 +496,12 @@ const en = {
     },
   },
   alertPopup: {
-    title: { low: 'Alert: Low Risk Detected!', moderate: 'Alert: Moderate Risk Detected!', high: 'Alert: High Risk Detected!', unknown: 'Alert: Check your poultry house' },
+    title: {
+      low: 'Alert: Low Risk Detected!',
+      moderate: 'Alert: Moderate Risk Detected!',
+      high: 'Alert: High Risk Detected!',
+      unknown: 'Alert: Check your poultry house',
+    },
     open: 'Open alert',
     dismiss: 'Dismiss',
   },

@@ -20,7 +20,14 @@ function engine(db: LocalDb, opts: { send?: SendFn; fetchPage?: FetchPage; onlin
 }
 
 async function queueAck(db: LocalDb, clientId: string, id: number) {
-  await enqueue(db, { clientId, kind: 'ack_alert', entity: `alert:${id}`, payload: { id, userId: 'u1' }, base: null, queuedAt: new Date().toISOString() });
+  await enqueue(db, {
+    clientId,
+    kind: 'ack_alert',
+    entity: `alert:${id}`,
+    payload: { id, userId: 'u1' },
+    base: null,
+    queuedAt: new Date().toISOString(),
+  });
   await applyLocal(db, (await getOutboxRow(db, clientId))!);
 }
 
@@ -40,6 +47,36 @@ describe('SyncEngine', () => {
 
     expect(await getRecord(db, 'poultry_houses', 'h1')).toBeNull();
     expect(await getMeta(db, 'owner')).toBe('u1');
+  });
+
+  it('a screen asking for data during sign-in waits for the first download', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const fetchPage: FetchPage = async (spec) => {
+      await gate;
+      return spec.tbl === 'poultry_houses' ? [{ id: 'h1', name: 'Bahay 1' }] : [];
+    };
+    const e = engine(db, { fetchPage });
+    void e.start('u1'); // not awaited, like useOfflineSync
+    const ready = e.whenReady().then(() => getRecord(db, 'poultry_houses', 'h1'));
+    release();
+    expect(await ready).toEqual({ id: 'h1', name: 'Bahay 1' });
+  });
+
+  it('a failed start can be retried', async () => {
+    let attempts = 0;
+    const e = new SyncEngine({
+      openDb: async () => {
+        if (++attempts === 1) throw new Error('disk full');
+        return db;
+      },
+      fetchPage: emptyServer,
+      send: async () => ({ kind: 'ok', value: null }),
+      isOnline: () => true,
+    });
+    await expect(e.start('u1')).rejects.toThrow('disk full');
+    await expect(e.start('u1')).resolves.toBeUndefined();
+    expect(e.currentUser).toBe('u1');
   });
 
   it('offline: changes stay queued and the counter shows them', async () => {
@@ -68,11 +105,17 @@ describe('SyncEngine', () => {
   });
 
   it('pushNow reports a refusal so the screen can show it right away', async () => {
-    const e = engine(db, { send: async () => ({ kind: 'failed', error: 'You do not have permission to do this.', code: '42501' }) });
+    const e = engine(db, {
+      send: async () => ({ kind: 'failed', error: 'You do not have permission to do this.', code: '42501' }),
+    });
     await e.start('u1');
     await queueAck(db, 'c1', 1);
 
-    expect(await e.pushNow('c1')).toEqual({ status: 'failed', error: 'You do not have permission to do this.', code: '42501' });
+    expect(await e.pushNow('c1')).toEqual({
+      status: 'failed',
+      error: 'You do not have permission to do this.',
+      code: '42501',
+    });
   });
 
   it('"Use mine" resends a conflict on top of the server version; "Keep theirs" drops it', async () => {
@@ -82,10 +125,19 @@ describe('SyncEngine', () => {
     const e = engine(db, {
       send: async (row) => {
         sent.push(row.base);
-        return answer === 'conflict' ? { kind: 'conflict', server: theirs } : { kind: 'ok', value: { ...theirs, push_moderate: true } };
+        return answer === 'conflict'
+          ? { kind: 'conflict', server: theirs }
+          : { kind: 'ok', value: { ...theirs, push_moderate: true } };
       },
     });
-    await putRecords(db, 'alert_settings', [{ id: '1', device_id: null, ts: null, data: { id: 1, push_moderate: false, updated_at: '2026-10-01T00:00:00+00:00' } }]);
+    await putRecords(db, 'alert_settings', [
+      {
+        id: '1',
+        device_id: null,
+        ts: null,
+        data: { id: 1, push_moderate: false, updated_at: '2026-10-01T00:00:00+00:00' },
+      },
+    ]);
     await e.start('u1');
     await enqueue(db, {
       clientId: 'c1',
@@ -128,13 +180,28 @@ describe('server answers', () => {
   });
 
   it('a lost answer is recognized: the server already has exactly our edit', () => {
-    const server = { id: 'h1', name: 'Bahay 1', length_m: 10, chick_count: 800, updated_at: '2026-10-08T05:00:00.123456+00:00' };
-    expect(alreadyApplied('save_house', { id: 'h1', isNew: false, fields: { name: 'Bahay 1', length_m: 10.0 } }, server)).toBe(true);
+    const server = {
+      id: 'h1',
+      name: 'Bahay 1',
+      length_m: 10,
+      chick_count: 800,
+      updated_at: '2026-10-08T05:00:00.123456+00:00',
+    };
+    expect(
+      alreadyApplied('save_house', { id: 'h1', isNew: false, fields: { name: 'Bahay 1', length_m: 10.0 } }, server),
+    ).toBe(true);
     expect(alreadyApplied('save_house', { id: 'h1', isNew: false, fields: { name: 'Bahay 2' } }, server)).toBe(false);
     expect(
       alreadyApplied(
         'save_thresholds',
-        { parameter: 'ammonia', userId: 'u1', bands: [{ risk_level: 'low', min_value: null, max_value: 10 }, { risk_level: 'high', min_value: 10, max_value: null }] },
+        {
+          parameter: 'ammonia',
+          userId: 'u1',
+          bands: [
+            { risk_level: 'low', min_value: null, max_value: 10 },
+            { risk_level: 'high', min_value: 10, max_value: null },
+          ],
+        },
         [
           { parameter: 'ammonia', risk_level: 'high', min_value: 10, max_value: null },
           { parameter: 'ammonia', risk_level: 'low', min_value: null, max_value: 10 },

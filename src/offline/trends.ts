@@ -39,7 +39,12 @@ function valueOf(parameter: Parameter, r: ReadingLike): number | null {
   return r.ammonia_ppm ?? 0; // below detection counts as 0 ppm, as on the server
 }
 
-export function computeTrends(readings: ReadingLike[], parameter: Parameter, period: TrendPeriod, now: number): TrendPoint[] {
+export function computeTrends(
+  readings: ReadingLike[],
+  parameter: Parameter,
+  period: TrendPeriod,
+  now: number,
+): TrendPoint[] {
   const { start, end, bucket } = trendWindow(period, now);
   const buckets = new Map<number, number[]>();
   for (let b = start; b < end; b += bucket) buckets.set(b, []);

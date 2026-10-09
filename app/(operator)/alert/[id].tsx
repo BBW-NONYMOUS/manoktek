@@ -100,7 +100,9 @@ export default function AlertDetailScreen() {
           icon="check"
           loading={ack.isPending}
           onPress={() =>
-            ack.mutate(a.id, { onError: (e) => Alert.alert(t('common.errorTitle'), e instanceof ApiError ? e.message : String(e)) })
+            ack.mutate(a.id, {
+              onError: (e) => Alert.alert(t('common.errorTitle'), e instanceof ApiError ? e.message : String(e)),
+            })
           }
           fullWidth
         />
@@ -132,7 +134,13 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 const useStyles = makeStyles((t) =>
   StyleSheet.create({
     flex: { flex: 1 },
-    hero: { flexDirection: 'row', gap: t.spacing.md, padding: t.spacing.lg, borderRadius: t.radius.xl, alignItems: 'flex-start' },
+    hero: {
+      flexDirection: 'row',
+      gap: t.spacing.md,
+      padding: t.spacing.lg,
+      borderRadius: t.radius.xl,
+      alignItems: 'flex-start',
+    },
     badges: { flexDirection: 'row', gap: t.spacing.sm, marginTop: t.spacing.sm, flexWrap: 'wrap' },
     critical: { paddingHorizontal: t.spacing.sm, paddingVertical: 4, borderRadius: t.radius.pill },
     gap: { gap: t.spacing.md },

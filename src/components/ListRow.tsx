@@ -18,7 +18,16 @@ interface ListRowProps {
 }
 
 /** Settings-style row (≥ 56dp tall). */
-export function ListRow({ title, subtitle, icon, iconColor, right, onPress, accessibilityHint, destructive }: ListRowProps) {
+export function ListRow({
+  title,
+  subtitle,
+  icon,
+  iconColor,
+  right,
+  onPress,
+  accessibilityHint,
+  destructive,
+}: ListRowProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const fg = destructive ? colors.risk.high.fg : colors.text;
