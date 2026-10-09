@@ -34,7 +34,8 @@
         "expo-build-properties",
         {
           "android": {
-            "extraProguardRules": "# Expo Modules v2 uses reflection to instantiate modules.\n-keep class * extends io.github.expo.modules.v2.Module { *; }\n-keep class io.github.expo.modules.v2.** { *; }\n-keep class expo.modules.ExpoModulesV2ModuleList { *; }"
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false
           }
         }
       ],
