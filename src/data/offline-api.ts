@@ -7,7 +7,7 @@
  * server refusals are reported exactly like before.
  */
 import { onlineManager } from '@tanstack/react-query';
-import * as Crypto from 'expo-crypto';
+import { uuid } from 'expo';
 
 import { t } from '@/i18n';
 import { getRecord, listRecords, type LocalDb } from '@/offline/db';
@@ -118,7 +118,7 @@ async function write<K extends OpKind, T>(
   fromServer: (value: unknown) => T,
 ): Promise<T> {
   const local = await db();
-  const clientId = Crypto.randomUUID();
+  const clientId = uuid.v4();
   const base = await currentVersion(local, kind, payload);
   await local.transaction(async (tx) => {
     if (kind === 'send_command') {
@@ -374,7 +374,7 @@ export const offlineApi: ManokApi = {
   },
 
   saveHouse: async ({ id, ...fields }) => {
-    const houseId = id ?? Crypto.randomUUID();
+    const houseId = id ?? uuid.v4();
     return write(
       'save_house',
       `house:${houseId}`,
@@ -385,7 +385,7 @@ export const offlineApi: ManokApi = {
   },
 
   saveDevice: async ({ id, ...fields }) => {
-    const deviceId = id ?? Crypto.randomUUID();
+    const deviceId = id ?? uuid.v4();
     return write(
       'save_device',
       `device:${deviceId}`,

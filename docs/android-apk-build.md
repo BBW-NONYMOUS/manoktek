@@ -2,7 +2,8 @@
 
 The **Build Android APK** workflow runs lint and TypeScript checks, calls
 `make apk` to request a signed standalone APK from Expo EAS, waits for the build,
-and attaches `manoktek.apk` to the GitHub Actions run. Compilation happens on
+and verifies that the release APK stays open for 45 seconds on an Android
+emulator before attaching `manoktek.apk` to the GitHub Actions run. Compilation happens on
 EAS, not on the GitHub runner. EAS build usage and queue limits still apply.
 
 ## One-time setup
@@ -65,6 +66,11 @@ make apk
 ```
 
 The output is `build/manoktek.apk`. The `build/` folder is ignored by Git.
+With an Android emulator running and `adb` on your PATH, use `make smoke` to
+check release startup. Set `ANDROID_SERIAL` to select a specific test emulator.
+This check covers startup; login, IoT hardware, and Bluetooth require separate
+testing. Failed launch logs are saved to `build/apk-launch.log` and attached to
+failed workflow runs.
 GNU Make is not installed by default on Windows. In PowerShell, you can run the
 equivalent APK commands without Make:
 
