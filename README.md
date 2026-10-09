@@ -2,7 +2,15 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+This project targets **Expo SDK 58**. Use an Expo Go Android build that supports
+SDK 58. SDK 58 is currently on Expo's beta/next release channel. Existing native
+development builds must be rebuilt after this upgrade.
+
 ## Get started
+
+Google sign-in requires an installed ManokTek development build. Expo Go does
+not include the Google native module. See [Google sign-in setup](docs/google-sign-in.md)
+for build commands and Google/Supabase configuration.
 
 1. Install dependencies
 
@@ -13,8 +21,18 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 2. Start the app
 
    ```bash
-   npx expo start
+   npm run start:go
    ```
+
+`npm run start:go` explicitly opens Expo Go and clears Metro's cache. After
+installing a ManokTek development build, use `npm run start:dev` instead.
+`npm start`, `npm run android`, and `npm run ios` also target Expo Go by default.
+
+For your personal Android phone, run `npm run start:phone` and scan the new QR
+code inside Expo Go. This uses a tunnel, so the phone can connect even when LAN
+addresses or Windows firewall rules prevent a direct connection. Keep the
+terminal running. Android Expo Go skips remote push notifications and Google
+sign-in; those require the installed development build.
 
 In the output, you'll find options to open the app in a
 

@@ -1,0 +1,48 @@
+# Supabase CLI configuration (local development).
+# Only the settings ManokTek depends on are listed; everything else uses CLI defaults.
+project_id = "manoktek"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "manoktek://"
+# Operators can self-register from the app's Sign Up screen. handle_new_user()
+# ignores any role in user metadata, so a new account is always an Operator
+# with no sensors until an administrator assigns them. Administrators are
+# still created only through the admin-users Edge Function.
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+# ESP32 nodes authenticate with their own device key, not a user JWT.
+[functions.device-api]
+verify_jwt = false
+
+# Called by the Database Webhook; authenticated with x-webhook-secret.
+[functions.send-push]
+verify_jwt = false
+
+[functions.admin-users]
+verify_jwt = true
