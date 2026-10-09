@@ -13,15 +13,15 @@ concurrency:
 jobs:
   build:
     name: Build and download standalone APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -34,20 +34,20 @@ jobs:
 
       - name: Check Expo authentication
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN || secrets.MANOKTEK }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo '::error::Add EXPO_TOKEN in Settings > Secrets and variables > Actions. See docs/android-apk-build.md.'
+            echo '::error::Add EXPO_TOKEN (or MANOKTEK) in Settings > Secrets and variables > Actions. See docs/android-apk-build.md.'
             exit 1
           fi
 
       - name: Build APK with EAS and download it
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN || secrets.MANOKTEK }}
         run: make apk
 
       - name: Attach APK to this workflow run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: manoktek-android-apk-${{ github.run_number }}
           path: build/manoktek.apk

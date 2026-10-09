@@ -10,7 +10,9 @@ EAS, not on the GitHub runner. EAS build usage and queue limits still apply.
 1. In the Expo account that can access the ManokTek EAS project, create a personal
    access token: <https://expo.dev/accounts> > account settings > Access tokens.
 2. In the GitHub repository, go to **Settings > Secrets and variables > Actions**
-   and add a repository secret named `EXPO_TOKEN` with that token.
+   and add a repository secret named `EXPO_TOKEN` with that token. The workflow
+   also accepts the existing `MANOKTEK` secret name; `EXPO_TOKEN` takes precedence
+   when both are present.
 3. In the ManokTek project on Expo, open **Environment variables**, select the
    **preview** environment, and configure these public build values:
 
