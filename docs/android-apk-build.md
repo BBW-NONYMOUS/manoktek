@@ -58,6 +58,9 @@ does not deploy the backend or add Bluetooth support.
 
 The workflow runs manually so normal pushes and pull requests do not start
 cloud builds. It does not publish a GitHub release or submit to Google Play.
+Leave `existing_eas_build_id` empty for a new build. To retry emulator validation
+after a runner failure, enter the completed EAS build ID from the previous run;
+the workflow downloads and tests that exact APK without another cloud build.
 
 ## Run the same process locally
 

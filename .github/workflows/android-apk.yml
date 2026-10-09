@@ -2,6 +2,11 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      existing_eas_build_id:
+        description: Optional completed EAS build ID to download and test without rebuilding
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -42,9 +47,24 @@ jobs:
           fi
 
       - name: Build APK with EAS and download it
+        if: inputs.existing_eas_build_id == ''
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN || secrets.MANOKTEK }}
         run: make apk
+
+      - name: Download existing EAS APK
+        if: inputs.existing_eas_build_id != ''
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN || secrets.MANOKTEK }}
+          EAS_BUILD_ID: ${{ inputs.existing_eas_build_id }}
+        run: |
+          if [[ ! "$EAS_BUILD_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+            echo '::error::Expected an EAS build UUID.'
+            exit 1
+          fi
+          mkdir -p build
+          npx --yes eas-cli@latest build:view "$EAS_BUILD_ID" --json > build/android-build.json
+          node scripts/download-apk.mjs build/android-build.json build/manoktek.apk
 
       - name: Enable emulator acceleration
         run: |
@@ -58,7 +78,8 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          emulator-options: -no-window -gpu software -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
+          disk-size: 2048M
+          emulator-options: -no-window -gpu software -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
           script: make smoke
 
