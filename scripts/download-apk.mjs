@@ -18,7 +18,7 @@ async function main() {
   if (!artifact || new URL(artifact).protocol !== 'https:') {
     throw new Error('The Android build has no HTTPS artifact download URL.');
   }
-  const response = await fetch(artifact, { signal: AbortSignal.timeout(180_000) });
+  const response = await fetch(artifact, { signal: AbortSignal.timeout(600_000) });
   if (!response.ok) {
     throw new Error(`APK download failed with HTTP ${response.status}.`);
   }
