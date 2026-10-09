@@ -8,6 +8,9 @@ development builds must be rebuilt after this upgrade.
 
 ## Get started
 
+To build a standalone Android APK through GitHub Actions and `make apk`, see
+[Android APK build setup](docs/android-apk-build.md).
+
 Google sign-in requires an installed ManokTek development build. Expo Go does
 not include the Google native module. See [Google sign-in setup](docs/google-sign-in.md)
 for build commands and Google/Supabase configuration.
