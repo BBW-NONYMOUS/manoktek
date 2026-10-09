@@ -109,6 +109,11 @@
   },
   "private": true,
   "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [".*"]
+      }
+    },
     "install": {
       "exclude": [
         "jest",

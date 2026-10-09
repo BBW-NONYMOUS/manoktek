@@ -49,6 +49,10 @@ EAS, not on the GitHub runner. EAS build usage and queue limits still apply.
 4. Allow installation from the app you use to open the APK if Android asks.
 
 This APK includes the JavaScript bundle and runs without Expo Go or Metro.
+Android Expo modules compile from source using `expo.autolinking.android.buildFromSource`
+in `package.json`. This avoids the missing native modules observed with the
+SDK 58 precompiled artifacts; keep this setting until a replacement build passes
+the release startup check. See [Expo's precompiled modules documentation](https://docs.expo.dev/guides/prebuilt-expo-modules/).
 Login and cloud data still require the configured Supabase backend. Building
 does not deploy the backend or add Bluetooth support.
 
