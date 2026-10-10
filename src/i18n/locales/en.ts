@@ -263,10 +263,10 @@ const en = {
     deactivated: 'This account has been deactivated. Please contact your administrator.',
     reset: {
       title: 'Reset password',
-      intro: 'Enter your email. We will send you a 6-digit code.',
+      intro: 'Enter your email. We will send you a verification code.',
       sendCode: 'Send code',
-      codeSent: 'We sent a 6-digit code to %{email}.',
-      code: '6-digit code',
+      codeSent: 'We sent a verification code to %{email}.',
+      code: 'Verification code',
       newPassword: 'New password',
       submit: 'Set new password',
       done: 'Password changed. You can log in now.',
@@ -280,7 +280,7 @@ const en = {
     username: 'Use 3–40 letters, numbers, dots or underscores',
     phone: 'PH mobile number, e.g. 09171234567',
     number: 'Enter a number',
-    code: 'Enter the 6 digits',
+    code: 'Enter the 6- or 8-digit code from your email',
   },
   help: {
     title: 'Help',

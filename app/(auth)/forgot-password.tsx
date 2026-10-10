@@ -11,7 +11,7 @@ import { useT } from '@/i18n';
 import { fonts, makeStyles } from '@/theme';
 
 /**
- * Password reset with a 6-digit email code (no deep link needed, works on any
+ * Password reset with an email code (no deep link needed, works on any
  * phone). The Supabase "Reset password" email template must include {{ .Token }}.
  */
 const emailSchema = z.object({ email: z.string().trim().min(1, 'validation.required').email('validation.email') });
@@ -19,7 +19,7 @@ const resetSchema = z.object({
   code: z
     .string()
     .trim()
-    .regex(/^\d{6}$/, 'validation.code'),
+    .regex(/^(?:\d{6}|\d{8})$/, 'validation.code'),
   password: z.string().min(8, 'validation.passwordMin'),
 });
 
@@ -115,7 +115,7 @@ export default function ForgotPasswordScreen() {
                 onChangeText={field.onChange}
                 error={fieldState.error ? t(fieldState.error.message ?? '') : undefined}
                 keyboardType="number-pad"
-                maxLength={6}
+                maxLength={8}
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
               />

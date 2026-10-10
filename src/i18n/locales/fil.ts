@@ -274,10 +274,10 @@ const fil: Translations = {
     deactivated: 'Na-deactivate ang account na ito. Makipag-ugnayan sa inyong administrator.',
     reset: {
       title: 'I-reset ang password',
-      intro: 'Ilagay ang inyong email. Padadalhan namin kayo ng 6-digit na code.',
+      intro: 'Ilagay ang inyong email. Padadalhan namin kayo ng verification code.',
       sendCode: 'Ipadala ang code',
-      codeSent: 'Nagpadala kami ng 6-digit na code sa %{email}.',
-      code: '6-digit na code',
+      codeSent: 'Nagpadala kami ng verification code sa %{email}.',
+      code: 'Verification code',
       newPassword: 'Bagong password',
       submit: 'Itakda ang bagong password',
       done: 'Napalitan na ang password. Maaari na kayong mag-login.',
@@ -291,7 +291,7 @@ const fil: Translations = {
     username: 'Gumamit ng 3–40 letra, numero, tuldok o underscore',
     phone: 'Numero ng mobile sa PH, hal. 09171234567',
     number: 'Maglagay ng numero',
-    code: 'Ilagay ang 6 na digit',
+    code: 'Ilagay ang 6 o 8 na digit ng code mula sa inyong email',
   },
   help: {
     title: 'Tulong',

@@ -269,10 +269,10 @@ const ceb: Translations = {
     deactivated: 'Na-deactivate kining account. Palihug kontaka ang imong administrator.',
     reset: {
       title: 'I-reset ang password',
-      intro: 'Isulat ang imong email. Padad-an ka namo og 6-digit nga code.',
+      intro: 'Isulat ang imong email. Padad-an ka namo og verification code.',
       sendCode: 'Ipadala ang code',
-      codeSent: 'Nagpadala mi og 6-digit nga code sa %{email}.',
-      code: '6-digit nga code',
+      codeSent: 'Nagpadala mi og verification code sa %{email}.',
+      code: 'Verification code',
       newPassword: 'Bag-ong password',
       submit: 'Ibutang ang bag-ong password',
       done: 'Nausab na ang password. Pwede na ka mag-login.',
@@ -286,7 +286,7 @@ const ceb: Translations = {
     username: 'Gamita ang 3–40 ka letra, numero, tuldok o underscore',
     phone: 'Mobile number sa PH, pananglitan 09171234567',
     number: 'Isulat ang numero',
-    code: 'Isulat ang 6 ka digit',
+    code: 'Isulat ang 6 o 8 ka digit sa code gikan sa imong email',
   },
   help: {
     title: 'Tabang',
