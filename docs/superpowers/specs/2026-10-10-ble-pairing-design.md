@@ -104,7 +104,7 @@ ESP32 ──notify──► BleSession (ble-plx)
 
 - `outbox.ts` — add `ble_readings: { deviceId: string; records: ReadingRecord[] }`.
 - `ops.ts` — `applyLocal` writes placeholder reading rows (id
-  `ble:<client_id>:<recorded_at>`); `applyServerResult` removes them.
+  `local:<client_id>:<recorded_at>`, so `reapplyPending` restores them after a pull); `applyServerResult` removes them.
 - `remote.ts` — sends `ble_readings` via `rpc('ingest_ble_readings')`.
 
 `src/data/` — `ingestBleReadings` on `ManokApi` (native: offline API; web: not supported).
