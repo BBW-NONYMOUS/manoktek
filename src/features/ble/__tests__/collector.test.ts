@@ -72,6 +72,16 @@ describe('WindowCollector', () => {
     expect(c.windowEnd).toBe(T0 + 25 * MIN);
   });
 
+  it('keeps at most 30 samples per window, so valid_samples never exceeds 30', () => {
+    const c = new WindowCollector();
+    for (let i = 0; i < 40; i++) c.add(sample(i), T0 + i * 7 * S);
+    expect(c.count).toBe(30);
+    expect(c.dropped).toBe(10);
+    const [r] = c.flush(T0 + 5 * MIN);
+    expect(r.dht_valid_samples).toBe(30);
+    expect(r.ammonia_valid_samples).toBeLessThanOrEqual(30);
+  });
+
   it('starts empty', () => {
     const c = new WindowCollector();
     expect(c.count).toBe(0);
