@@ -7,7 +7,7 @@ EAS ?= npx --yes eas-cli@latest
 
 help:
 	@echo "make install - install dependencies from the lockfile"
-	@echo "make check   - run lint and TypeScript checks"
+	@echo "make check   - run lint, TypeScript, application and database tests"
 	@echo "make apk     - build a standalone APK on EAS and download build/manoktek.apk"
 	@echo "make smoke   - install and check the APK on a running Android emulator"
 
@@ -17,6 +17,8 @@ install:
 check:
 	npm run lint
 	npm run typecheck
+	npm test -- --runInBand
+	npm run test:db
 
 apk:
 	node -e "require('node:fs').mkdirSync('build', { recursive: true })"

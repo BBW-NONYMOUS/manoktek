@@ -45,7 +45,16 @@ async function main() {
   if (!activity.split('\n').some((line) => /mResumedActivity|topResumedActivity/.test(line) && line.includes(packageName))) {
     throw new Error('ManokTek did not remain in the foreground after launch.');
   }
-  console.log('PASS: standalone APK remained open for 45 seconds without a startup crash.');
+  // A live process can still be stuck on the splash screen. Require rendered,
+  // interactive app content and keep the hierarchy for failed CI diagnostics.
+  adb(['shell', 'uiautomator', 'dump', '/sdcard/manoktek-startup.xml']);
+  const ui = adb(['shell', 'cat', '/sdcard/manoktek-startup.xml']);
+  await writeFile('build/apk-startup.xml', ui);
+  const nodes = ui.match(/<node\b[^>]*>/g) ?? [];
+  if (!nodes.some((node) => node.includes(`package="${packageName}"`) && node.includes('clickable="true"'))) {
+    throw new Error('The APK did not render an interactive screen, or a system dialog is covering it.');
+  }
+  console.log('PASS: standalone APK rendered an interactive screen and remained open for 45 seconds without a startup crash.');
 }
 
 main().catch((error) => {

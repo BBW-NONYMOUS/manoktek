@@ -94,7 +94,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: android-startup-log-${{ github.run_number }}
-          path: build/apk-launch.log
+          path: |
+            build/apk-launch.log
+            build/apk-startup.xml
           if-no-files-found: ignore
           retention-days: 7
 
