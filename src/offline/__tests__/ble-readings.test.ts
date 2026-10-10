@@ -1,9 +1,11 @@
 import type { ReadingRecord } from '@/shared/risk';
 
-import { listRecords, type LocalDb } from '../db';
+import { getRecord, listRecords, putRecords, type LocalDb } from '../db';
 import { applyLocal, reapplyPending } from '../ops';
 import { enqueue, getOutboxRow, listOutbox, type OutboxRow } from '../outbox';
+import { toRecord } from '../pull';
 import { push, type SendResult } from '../push';
+import { tableSpec } from '../tables';
 import { memoryDb } from '../test-utils/memory-db';
 
 const NOW = Date.parse('2026-10-10T06:10:00Z');
@@ -94,5 +96,70 @@ describe('Bluetooth readings in the offline queue', () => {
     const [dht] = await listRecords<Reading>(db, 'dht22_readings');
     expect(dht.temperature).toBeNull();
     expect(dht.validation_status).toBe('invalid');
+  });
+
+  describe('dashboard values (latest_node_status) while offline', () => {
+    const node = (over: Record<string, unknown> = {}) => ({
+      device_id: 'd1',
+      device_name: 'node-1',
+      house_id: 'h1',
+      house_name: 'Bahay 1',
+      node_location: 'center',
+      status: 'offline',
+      last_seen: null,
+      assigned_user_id: 'u1',
+      temperature: 25,
+      humidity: 70,
+      dht_recorded_at: '2026-10-10T05:00:00+00:00',
+      ammonia_ppm: 8,
+      ammonia_below_detection: false,
+      ammonia_recorded_at: '2026-10-10T05:00:00+00:00',
+      dht_latest_status: 'valid',
+      ammonia_latest_status: 'valid',
+      last_event_type: null,
+      last_event_at: null,
+      ...over,
+    });
+    const seed = (row: Record<string, unknown>) =>
+      putRecords(db, 'latest_node_status', [toRecord(tableSpec('latest_node_status'), row)]);
+    type Node = ReturnType<typeof node>;
+
+    it('show the newest queued Bluetooth reading', async () => {
+      await seed(node());
+      await queueReadings(db);
+      const n = (await getRecord<Node>(db, 'latest_node_status', 'd1'))!;
+      expect(n).toMatchObject({
+        temperature: 29,
+        humidity: 61.2,
+        dht_recorded_at: '2026-10-10T06:05:00.000Z',
+        ammonia_ppm: 12.3,
+        ammonia_recorded_at: '2026-10-10T06:05:00.000Z',
+        dht_latest_status: 'valid',
+      });
+    });
+
+    it('keep a newer server value', async () => {
+      await seed(node({ temperature: 31, dht_recorded_at: '2026-10-10T07:00:00+00:00' }));
+      await queueReadings(db);
+      const n = (await getRecord<Node>(db, 'latest_node_status', 'd1'))!;
+      expect(n.temperature).toBe(31);
+    });
+
+    it('keep the last valid value when the new record is invalid, but report the status', async () => {
+      await seed(node());
+      await queueReadings(db, [
+        record('2026-10-10T06:00:00.000Z', { dht_status: 'invalid', temperature: null, humidity: null }),
+      ]);
+      const n = (await getRecord<Node>(db, 'latest_node_status', 'd1'))!;
+      expect(n).toMatchObject({ temperature: 25, dht_latest_status: 'invalid' });
+    });
+
+    it('come back after a download replaced them (reapplyPending)', async () => {
+      await seed(node());
+      await queueReadings(db);
+      await seed(node());
+      await reapplyPending(db, await listOutbox(db, 'pending'));
+      expect((await getRecord<Node>(db, 'latest_node_status', 'd1'))!.temperature).toBe(29);
+    });
   });
 });

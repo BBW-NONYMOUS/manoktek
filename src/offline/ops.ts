@@ -2,6 +2,8 @@
  * What each offline change does to the LOCAL copy (so screens update at once),
  * and how to read the server's answer. Sending is in remote.ts.
  */
+import type { ReadingRecord } from '@/shared/risk';
+
 import { deleteRecords, getRecord, listRecords, putRecords, type LocalDb } from './db';
 import type { OpKind, OpPayloads, OutboxRow } from './outbox';
 import { toRecord } from './pull';
@@ -332,9 +334,43 @@ export async function applyLocal(db: LocalDb, row: OutboxRow): Promise<void> {
           received_at: row.queued_at,
         });
       }
+      await showLatestBleReading(db, p.deviceId, p.records);
       return;
     }
   }
+}
+
+const newer = (a: string, b: unknown) => typeof b !== 'string' || Date.parse(a) > Date.parse(b);
+
+/**
+ * The dashboard reads latest_node_status, a copy of the server view that only
+ * changes on download. Apply queued Bluetooth records to it the same way the
+ * view does (newest *valid* values; status of the newest record), so the cards
+ * update while offline. The next download replaces it with the server's view.
+ */
+async function showLatestBleReading(db: LocalDb, deviceId: string, records: ReadingRecord[]): Promise<void> {
+  const node = await getRecord<Row>(db, 'latest_node_status', deviceId);
+  if (!node) return;
+  const next: Row = { ...node };
+  for (const r of [...records].sort((a, b) => a.recorded_at.localeCompare(b.recorded_at))) {
+    if (newer(r.recorded_at, next.dht_recorded_at)) {
+      next.dht_latest_status = r.dht_status;
+      if (r.dht_status === 'valid') {
+        Object.assign(next, { temperature: r.temperature, humidity: r.humidity, dht_recorded_at: r.recorded_at });
+      }
+    }
+    if (newer(r.recorded_at, next.ammonia_recorded_at)) {
+      next.ammonia_latest_status = r.ammonia_status;
+      if (r.ammonia_status === 'valid') {
+        Object.assign(next, {
+          ammonia_ppm: r.ammonia_ppm,
+          ammonia_below_detection: r.below_detection,
+          ammonia_recorded_at: r.recorded_at,
+        });
+      }
+    }
+  }
+  await put(db, 'latest_node_status', next);
 }
 
 /** Local ids of queued Bluetooth readings start with `local:` so a download's re-apply clears them. */
