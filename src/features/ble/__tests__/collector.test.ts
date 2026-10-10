@@ -5,7 +5,11 @@ import { WindowCollector } from '../collector';
 const T0 = Date.parse('2026-10-10T06:00:00Z');
 const S = 1000;
 const MIN = 60 * S;
-const sample = (i: number): RawSample => ({ temperature: 28 + (i % 5) / 10, humidity: 60 + (i % 7) / 10, ammonia: 12 + (i % 3) / 10 });
+const sample = (i: number): RawSample => ({
+  temperature: 28 + (i % 5) / 10,
+  humidity: 60 + (i % 7) / 10,
+  ammonia: 12 + (i % 3) / 10,
+});
 
 /** 30 samples 06:00:05 … 06:04:55 */
 function fillWindow(c: WindowCollector, start = T0) {

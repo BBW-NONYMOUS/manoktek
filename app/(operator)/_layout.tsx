@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { AlertPopupHost } from '@/features/alerts/AlertPopup';
+import { useBleAutoConnect } from '@/features/ble/useBle';
 import { useStackHeaderOptions } from '@/features/navigation/headerOptions';
 import { SideMenu } from '@/features/navigation/SideMenu';
 import { useT } from '@/i18n';
@@ -12,6 +13,7 @@ import { useT } from '@/i18n';
 export default function OperatorLayout() {
   const t = useT();
   const header = useStackHeaderOptions();
+  useBleAutoConnect();
   return (
     <>
       <Stack screenOptions={header}>
@@ -25,6 +27,7 @@ export default function OperatorLayout() {
         <Stack.Screen name="events" options={{ title: t('events.title') }} />
         <Stack.Screen name="profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="sync-issues" options={{ title: t('sync.title') }} />
+        <Stack.Screen name="bluetooth" options={{ title: t('ble.title') }} />
       </Stack>
       <SideMenu />
       <AlertPopupHost />

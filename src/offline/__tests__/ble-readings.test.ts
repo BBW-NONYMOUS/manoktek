@@ -40,7 +40,13 @@ async function queueReadings(db: LocalDb, records = RECORDS): Promise<OutboxRow>
 const pushWith = (db: LocalDb, answer: SendResult) =>
   push(db, { send: async () => answer, now: NOW, commandMaxAgeMs: 10 * 60_000 });
 
-type Reading = { device_id: string; temperature?: number; ammonia_ppm?: number; recorded_at: string; validation_status: string };
+type Reading = {
+  device_id: string;
+  temperature?: number;
+  ammonia_ppm?: number;
+  recorded_at: string;
+  validation_status: string;
+};
 
 describe('Bluetooth readings in the offline queue', () => {
   let db: LocalDb;
@@ -82,7 +88,9 @@ describe('Bluetooth readings in the offline queue', () => {
   });
 
   it('invalid DHT records are shown without values', async () => {
-    await queueReadings(db, [record('2026-10-10T06:00:00.000Z', { dht_status: 'invalid', temperature: null, humidity: null })]);
+    await queueReadings(db, [
+      record('2026-10-10T06:00:00.000Z', { dht_status: 'invalid', temperature: null, humidity: null }),
+    ]);
     const [dht] = await listRecords<Reading>(db, 'dht22_readings');
     expect(dht.temperature).toBeNull();
     expect(dht.validation_status).toBe('invalid');

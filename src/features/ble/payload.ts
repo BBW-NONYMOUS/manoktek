@@ -13,8 +13,7 @@ export interface BleSample extends RawSample {
 }
 
 export type ParseResult =
-  | { ok: true; sample: BleSample }
-  | { ok: false; reason: 'not_json' | 'not_object' | 'no_values' };
+  { ok: true; sample: BleSample } | { ok: false; reason: 'not_json' | 'not_object' | 'no_values' };
 
 /** base64 → UTF-8 text without TextDecoder (not on every Hermes build). Throws on bad input. */
 function decodeBase64(value: string): string {

@@ -454,7 +454,10 @@ describe('Bluetooth readings (ingest_ble_readings)', () => {
     return new Date(Math.floor(t / 300_000) * 300_000);
   };
   const ingest = (userId: string, records: unknown) =>
-    as<{ n: number }>(userId, 'select public.ingest_ble_readings($1, $2::jsonb) as n', [device, JSON.stringify(records)]);
+    as<{ n: number }>(userId, 'select public.ingest_ble_readings($1, $2::jsonb) as n', [
+      device,
+      JSON.stringify(records),
+    ]);
 
   it('the assigned operator can upload records', async () => {
     const at = fiveMin(60);
@@ -505,9 +508,14 @@ describe('Bluetooth readings (ingest_ble_readings)', () => {
   });
 
   it('last_seen moves forward, never back, and a fresh record marks the node online', async () => {
-    await db.query(`update devices set status = 'offline', last_seen = now() - interval '1 day' where id = $1`, [device]);
+    await db.query(`update devices set status = 'offline', last_seen = now() - interval '1 day' where id = $1`, [
+      device,
+    ]);
     await ingest(operator, [record(fiveMin(1))]);
-    const a = await one<{ last_seen: string; status: string }>(`select last_seen::text, status::text from devices where id = $1`, [device]);
+    const a = await one<{ last_seen: string; status: string }>(
+      `select last_seen::text, status::text from devices where id = $1`,
+      [device],
+    );
     assert.equal(a.status, 'online');
     await ingest(operator, [record(fiveMin(40))]);
     const b = await one<{ last_seen: string }>(`select last_seen::text from devices where id = $1`, [device]);

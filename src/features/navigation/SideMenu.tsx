@@ -50,6 +50,7 @@ export function SideMenu() {
 
   const items: Item[] = [
     { label: t('menu.analytics'), href: '/analytics' },
+    { label: t('menu.bluetooth'), href: '/bluetooth' },
     { label: t('menu.settings'), href: '/settings' },
     { label: t('menu.about'), href: '/about' },
     { label: t('menu.help'), href: '/help' },

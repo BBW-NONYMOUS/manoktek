@@ -49,7 +49,13 @@ export default function DeviceFormScreen() {
           serial_id: existing.serial_id ?? '',
         }
       : undefined,
-    defaultValues: { device_name: '', house_id: houseId ?? '', node_location: 'center', assigned_user_id: '', serial_id: '' },
+    defaultValues: {
+      device_name: '',
+      house_id: houseId ?? '',
+      node_location: 'center',
+      assigned_user_id: '',
+      serial_id: '',
+    },
   });
 
   const invalidate = () =>

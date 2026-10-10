@@ -72,16 +72,31 @@ export function validateWindow(samples: number[], parameter: Parameter): WindowR
 
   const valid = samples.filter((_, i) => ok[i]);
   if (valid.length === 0) return { value: null, validCount: 0, status: 'invalid' };
-  if (valid.length < MIN_VALID) return { value: Math.round(median(valid) * 100) / 100, validCount: valid.length, status: 'incomplete' };
+  if (valid.length < MIN_VALID)
+    return { value: Math.round(median(valid) * 100) / 100, validCount: valid.length, status: 'incomplete' };
   return { value: Math.round(median(valid) * 100) / 100, validCount: valid.length, status: 'valid' };
 }
 
 /** Reduce one window of raw samples ending at `endMs` to its validated record. */
 export function buildRecord(samples: RawSample[], endMs: number): ReadingRecord {
-  const t = validateWindow(samples.map((s) => s.temperature), 'temperature');
-  const h = validateWindow(samples.map((s) => s.humidity), 'humidity');
-  const a = validateWindow(samples.map((s) => s.ammonia), 'ammonia');
-  const dhtStatus: Validation = t.status === 'valid' && h.status === 'valid' ? 'valid' : t.status === 'invalid' || h.status === 'invalid' ? 'invalid' : 'incomplete';
+  const t = validateWindow(
+    samples.map((s) => s.temperature),
+    'temperature',
+  );
+  const h = validateWindow(
+    samples.map((s) => s.humidity),
+    'humidity',
+  );
+  const a = validateWindow(
+    samples.map((s) => s.ammonia),
+    'ammonia',
+  );
+  const dhtStatus: Validation =
+    t.status === 'valid' && h.status === 'valid'
+      ? 'valid'
+      : t.status === 'invalid' || h.status === 'invalid'
+        ? 'invalid'
+        : 'incomplete';
 
   return {
     recorded_at: new Date(endMs).toISOString(),
