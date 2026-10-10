@@ -56,7 +56,8 @@ module constructors; preserving those exposed a second native-context failure.
 Keep optimization disabled until an optimized APK passes the launch check.
 The tradeoff is a larger APK. See [Expo BuildProperties](https://docs.expo.dev/versions/v58.0.0/sdk/build-properties/).
 Login and cloud data still require the configured Supabase backend. Building
-does not deploy the backend or add Bluetooth support.
+does not deploy the backend (run the Supabase migrations separately). Bluetooth
+pairing works in the built APK; see the Bluetooth section of the README.
 
 The workflow runs manually so normal pushes and pull requests do not start
 cloud builds. It does not publish a GitHub release or submit to Google Play.

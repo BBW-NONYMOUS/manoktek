@@ -46,6 +46,35 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Bluetooth sensor (ESP32 without WiFi)
+
+The app can pair with an ESP32 node over Bluetooth Low Energy (side menu >
+**Bluetooth**). Readings are grouped into the same validated 5-minute records the
+firmware makes, saved on the phone first, and uploaded to Supabase when online.
+Design: [docs/superpowers/specs/2026-10-10-ble-pairing-design.md](docs/superpowers/specs/2026-10-10-ble-pairing-design.md).
+
+- **Needs a development build.** Expo Go has no Bluetooth module. Rebuild after
+  pulling this change (`npx expo prebuild --platform android`, then
+  `npx expo run:android`, or `eas build --profile development`), then use
+  `npm run start:dev`.
+- **Needs the database migration** `supabase/migrations/20261010000001_ble_ingest.sql`
+  (`npx supabase db push`), which adds `ingest_ble_readings` and `devices.serial_id`.
+- **Works while the app is open.** No readings are collected in the background.
+
+What the ESP32 must provide:
+
+| Item | Value |
+| --- | --- |
+| Advertised name | `MANOKTEK_ESP32` (or advertise the service UUID) |
+| Service UUID | `7a6d1001-6b2f-4c8e-9d31-8f2a6b1c0001` |
+| Notify characteristic | `7a6d1002-6b2f-4c8e-9d31-8f2a6b1c0001` |
+| Message (one per notification, about every 10 s) | `{"id":"MANOKTEK-ESP32-001","t":28.5,"h":65.2,"nh3":12.4}` |
+
+`id` is optional; when present it must match the node's **Serial key id**
+(Admin > sensor node). `t` is °C, `h` is %RH, `nh3` is ppm; `null` means a read
+failure. Only [src/features/ble/payload.ts](src/features/ble/payload.ts) knows
+this format.
+
 ## Get a fresh project
 
 When you're ready, run:
