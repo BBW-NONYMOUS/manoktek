@@ -77,6 +77,17 @@ What the ESP32 must provide:
 failure. Only [src/features/ble/payload.ts](src/features/ble/payload.ts) knows
 this format.
 
+The matching ESP32 sketch is [firmware/manoktek_esp32/manoktek_esp32.ino](firmware/manoktek_esp32/manoktek_esp32.ino):
+copy `secrets.example.h` to `secrets.h` (git-ignored) with your WiFi and Blynk
+values, choose **ESP32 Dev Module** with **Partition Scheme: Huge APP**, and upload.
+Calibrate the MQ-137 (`MQ_R0_KOHM`) as the sketch explains; until then ammonia is
+sent as `null`.
+
+```bash
+arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=huge_app firmware/manoktek_esp32
+arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32:PartitionScheme=huge_app firmware/manoktek_esp32
+```
+
 ## Get a fresh project
 
 When you're ready, run:

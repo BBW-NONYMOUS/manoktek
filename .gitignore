@@ -43,3 +43,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# ESP32 firmware secrets (WiFi password, Blynk token)
+firmware/**/secrets.h
