@@ -12,66 +12,32 @@
  *  - actuators with hysteresis + minimum run time; LED is manual only
  */
 import {
+  buildRecord,
   classifyReading,
   classifyValue,
   DEFAULT_THRESHOLDS,
   isConflict,
+  SENSOR_RANGE,
   type Parameter,
+  type RawSample,
+  type ReadingRecord,
   type ReadingClassification,
   type RiskLevel,
   type ThresholdBand,
 } from '../../src/shared/risk';
 
-export const SAMPLES_PER_WINDOW = 30;
-export const MIN_VALID = 24;
-export const SAMPLE_INTERVAL_S = 10;
-/** Identical consecutive samples beyond this count are treated as a frozen sensor. */
-export const FROZEN_RUN = 6;
-
-/** Physical sensor ranges (DHT22 datasheet; MQ-137 usable range). */
-const RANGE: Record<Parameter, [number, number]> = {
-  temperature: [-40, 80],
-  humidity: [0, 100],
-  ammonia: [0, 500],
-};
-
-export type Validation = 'valid' | 'invalid' | 'incomplete';
-
-export interface RawSample {
-  temperature: number; // NaN = read failure
-  humidity: number;
-  ammonia: number;
-}
-
-export interface WindowResult {
-  value: number | null;
-  validCount: number;
-  status: Validation;
-}
-
-export function median(values: number[]): number {
-  const s = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
-
-/** Validate one parameter's 30 samples and reduce them to the median. */
-export function validateWindow(samples: number[], parameter: Parameter): WindowResult {
-  const [lo, hi] = RANGE[parameter];
-  const ok = samples.map((v) => Number.isFinite(v) && v >= lo && v <= hi);
-
-  // Frozen sensor: the same exact value repeated FROZEN_RUN+ times in a row.
-  let run = 1;
-  for (let i = 1; i < samples.length; i++) {
-    run = samples[i] === samples[i - 1] && Number.isFinite(samples[i]) ? run + 1 : 1;
-    if (run >= FROZEN_RUN) for (let j = i - run + 1; j <= i; j++) ok[j] = false;
-  }
-
-  const valid = samples.filter((_, i) => ok[i]);
-  if (valid.length === 0) return { value: null, validCount: 0, status: 'invalid' };
-  if (valid.length < MIN_VALID) return { value: Math.round(median(valid) * 100) / 100, validCount: valid.length, status: 'incomplete' };
-  return { value: Math.round(median(valid) * 100) / 100, validCount: valid.length, status: 'valid' };
-}
+export {
+  FROZEN_RUN,
+  median,
+  MIN_VALID,
+  SAMPLE_INTERVAL_S,
+  SAMPLES_PER_WINDOW,
+  validateWindow,
+  type RawSample,
+  type ReadingRecord,
+  type Validation,
+  type WindowResult,
+} from '../../src/shared/risk';
 
 export interface Settings {
   standard_confirm_records: number;
@@ -114,18 +80,6 @@ export interface ActuatorLog {
   executed_at: string;
 }
 
-export interface ReadingRecord {
-  recorded_at: string;
-  temperature: number | null;
-  humidity: number | null;
-  dht_status: Validation;
-  dht_valid_samples: number;
-  ammonia_ppm: number | null;
-  below_detection: boolean;
-  ammonia_status: Validation;
-  ammonia_valid_samples: number;
-}
-
 export interface WindowOutput {
   record: ReadingRecord;
   classification: ReadingClassification | null;
@@ -165,28 +119,15 @@ export class Esp32Node {
   /** Process one 5-minute window of raw samples ending at `endMs`. */
   processWindow(samples: RawSample[], endMs: number): WindowOutput {
     const at = new Date(endMs).toISOString();
-    const t = validateWindow(samples.map((s) => s.temperature), 'temperature');
-    const h = validateWindow(samples.map((s) => s.humidity), 'humidity');
-    const a = validateWindow(samples.map((s) => s.ammonia), 'ammonia');
-    const dhtStatus: Validation = t.status === 'valid' && h.status === 'valid' ? 'valid' : t.status === 'invalid' || h.status === 'invalid' ? 'invalid' : 'incomplete';
-
-    const record: ReadingRecord = {
-      recorded_at: at,
-      temperature: dhtStatus === 'invalid' ? null : t.value,
-      humidity: dhtStatus === 'invalid' ? null : h.value,
-      dht_status: dhtStatus,
-      dht_valid_samples: Math.min(t.validCount, h.validCount),
-      ammonia_ppm: a.value,
-      below_detection: a.value !== null && a.value < 5,
-      ammonia_status: a.status,
-      ammonia_valid_samples: a.validCount,
-    };
+    const record = buildRecord(samples, endMs);
+    const dhtStatus = record.dht_status;
+    const ammoniaStatus = record.ammonia_status;
 
     const alerts: DeviceAlert[] = [];
     const logs: ActuatorLog[] = [];
 
     // Invalid sensor data → device warning, never a poultry-health alert.
-    if (dhtStatus !== 'valid' || a.status !== 'valid') {
+    if (dhtStatus !== 'valid' || ammoniaStatus !== 'valid') {
       if (!this.sensorFaultAlerted) {
         this.sensorFaultAlerted = true;
         const which = dhtStatus !== 'valid' ? 'temperature/humidity (DHT22)' : 'ammonia (MQ-137)';
@@ -227,9 +168,9 @@ export class Esp32Node {
 
     // Only validated records take part in risk classification.
     const usable = {
-      temperature: dhtStatus === 'valid' ? t.value : null,
-      humidity: dhtStatus === 'valid' ? h.value : null,
-      ammonia: a.status === 'valid' ? a.value : null,
+      temperature: dhtStatus === 'valid' ? record.temperature : null,
+      humidity: dhtStatus === 'valid' ? record.humidity : null,
+      ammonia: ammoniaStatus === 'valid' ? record.ammonia_ppm : null,
     };
     const c = classifyReading(
       { temperature: usable.temperature, humidity: usable.humidity, ammonia: usable.ammonia, ammoniaBelowDetection: record.below_detection },
@@ -298,7 +239,7 @@ export class Esp32Node {
     const healthHigh = alerts.find((x) => x.alert_type === 'health' && x.risk_level === 'high' && !x.is_critical);
     if (fanOn && healthHigh) healthHigh.message += ' Exhaust fan turned ON automatically.';
 
-    return { record, classification: dhtStatus === 'invalid' && a.status === 'invalid' ? null : c, alerts, logs };
+    return { record, classification: dhtStatus === 'invalid' && ammoniaStatus === 'invalid' ? null : c, alerts, logs };
   }
 
   /** Apply a remote manual override command. */
@@ -372,7 +313,7 @@ export class Esp32Node {
   private criticalRun(values: number[], p: Parameter): number | null {
     const k = Math.max(this.settings.critical_confirm_readings, 1);
     const bands = this.thresholds.filter((b) => b.parameter === p);
-    const [lo, hi] = RANGE[p];
+    const [lo, hi] = SENSOR_RANGE[p];
     let run = 0;
     for (const v of values) {
       const high = Number.isFinite(v) && v >= lo && v <= hi && classifyValue(v, bands).level === 'high';
