@@ -1,3 +1,5 @@
+import type { ReadingRecord } from '@/shared/risk';
+
 import type { LocalDb } from './db';
 
 /** Every kind of change the app can make offline, with its payload. */
@@ -14,6 +16,8 @@ export interface OpPayloads {
   };
   save_alert_settings: { patch: Record<string, unknown>; userId: string };
   send_command: { deviceId: string; actuator: string; action: string; userId: string };
+  /** Validated 5-minute records built on the phone from Bluetooth samples */
+  ble_readings: { deviceId: string; records: ReadingRecord[] };
 }
 
 export type OpKind = keyof OpPayloads;

@@ -380,6 +380,14 @@ export const supabaseApi: ManokApi = {
     await requireSupabase().from('push_tokens').delete().eq('expo_push_token', token);
   },
 
+  async ingestBleReadings(deviceId, records) {
+    const { error } = await requireSupabase().rpc('ingest_ble_readings', {
+      p_device_id: deviceId,
+      p_records: records as unknown as Json,
+    });
+    if (error) fail(error);
+  },
+
   // ---- admin -------------------------------------------------------------
   async listProfiles() {
     const { data, error } = await requireSupabase().from('profiles').select('*').order('role').order('username');

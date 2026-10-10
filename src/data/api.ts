@@ -1,3 +1,5 @@
+import type { ReadingRecord } from '@/shared/risk';
+
 import type {
   ActuatorAction,
   ActuatorCommand,
@@ -77,6 +79,8 @@ export interface ManokApi {
   /** Upsert this phone's token; `muted` mirrors Settings › Mute Alarm. */
   registerPushToken(token: string, platform: string, muted?: boolean): Promise<void>;
   removePushToken(token: string): Promise<void>;
+  /** Validated 5-minute records built from Bluetooth samples; saved locally first, synced when online. */
+  ingestBleReadings(deviceId: string, records: ReadingRecord[]): Promise<void>;
 
   // ---- admin -------------------------------------------------------------
   listProfiles(): Promise<Profile[]>;

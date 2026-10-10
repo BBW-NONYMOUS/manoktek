@@ -503,6 +503,7 @@ const ceb: Translations = {
       save_thresholds: 'Sakup sa peligro: %{name}',
       save_alert_settings: 'Mga setting sa pahibalo',
       send_command: '%{name}: himoong %{state}',
+      ble_readings: 'Mga reading sa Bluetooth: %{name}',
     },
     unsyncedLogout: {
       one: 'Naay 1 ka kausaban niining telepono nga wala pa na-sync. Mapapas kini kung mag-log out.',

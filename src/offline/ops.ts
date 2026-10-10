@@ -304,12 +304,51 @@ export async function applyLocal(db: LocalDb, row: OutboxRow): Promise<void> {
       ]);
       return;
     }
+    case 'ble_readings': {
+      const p = row.payload as OpPayloads['ble_readings'];
+      // Shown at once; replaced by the server rows on the next download.
+      for (const r of p.records) {
+        const id = `${blePlaceholderPrefix(row.client_id)}${r.recorded_at}`;
+        const dhtInvalid = r.dht_status === 'invalid';
+        const nh3Invalid = r.ammonia_status === 'invalid';
+        await put(db, 'dht22_readings', {
+          id,
+          device_id: p.deviceId,
+          temperature: dhtInvalid ? null : r.temperature,
+          humidity: dhtInvalid ? null : r.humidity,
+          validation_status: r.dht_status,
+          valid_samples: r.dht_valid_samples,
+          recorded_at: r.recorded_at,
+          received_at: row.queued_at,
+        });
+        await put(db, 'ammonia_readings', {
+          id,
+          device_id: p.deviceId,
+          ammonia_ppm: nh3Invalid ? null : r.ammonia_ppm,
+          below_detection: !nh3Invalid && r.below_detection,
+          validation_status: r.ammonia_status,
+          valid_samples: r.ammonia_valid_samples,
+          recorded_at: r.recorded_at,
+          received_at: row.queued_at,
+        });
+      }
+      return;
+    }
   }
 }
+
+/** Local ids of queued Bluetooth readings start with `local:` so a download's re-apply clears them. */
+const blePlaceholderPrefix = (clientId: string) => `local:${clientId}:`;
 
 /** Store the server's answer for a change that was accepted. */
 export async function applyServerResult(db: LocalDb, row: OutboxRow, value: unknown): Promise<void> {
   if (row.kind === 'send_command') await removePlaceholder(db, row.client_id);
+  if (row.kind === 'ble_readings') {
+    for (const tbl of ['dht22_readings', 'ammonia_readings']) {
+      await deleteRecords(db, tbl, 'id LIKE ?', [`${blePlaceholderPrefix(row.client_id)}%`]);
+    }
+    return;
+  }
   if (!value) return;
   switch (row.kind) {
     case 'update_profile':

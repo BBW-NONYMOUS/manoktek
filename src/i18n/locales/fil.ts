@@ -508,6 +508,7 @@ const fil: Translations = {
       save_thresholds: 'Saklaw ng panganib: %{name}',
       save_alert_settings: 'Mga setting ng babala',
       send_command: '%{name}: gawing %{state}',
+      ble_readings: 'Mga reading sa Bluetooth: %{name}',
     },
     unsyncedLogout: {
       one: 'May 1 pagbabago sa teleponong ito na hindi pa na-sync. Mabubura ito kapag nag-log out.',

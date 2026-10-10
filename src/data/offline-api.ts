@@ -345,6 +345,16 @@ export const offlineApi: ManokApi = {
   registerPushToken: (token, platform, muted) => remote.registerPushToken(token, platform, muted),
   removePushToken: (token) => remote.removePushToken(token),
 
+  ingestBleReadings: async (deviceId, records) => {
+    await write(
+      'ble_readings',
+      `ble:${deviceId}`,
+      { deviceId, records },
+      async () => undefined,
+      () => undefined,
+    );
+  },
+
   // ---- admin -----------------------------------------------------------------------
   // Other users' details are not stored on the phone; user management runs on the server.
   async listProfiles() {

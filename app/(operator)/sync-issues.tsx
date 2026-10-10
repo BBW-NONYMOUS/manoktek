@@ -45,6 +45,8 @@ export default function SyncIssuesScreen() {
         const p = row.payload as OpPayloads['send_command'];
         return t('sync.kind.send_command', { name: t(`controls.${p.actuator}`), state: t(`controls.${p.action}`) });
       }
+      case 'ble_readings':
+        return t('sync.kind.ble_readings', { name: deviceName((row.payload as OpPayloads['ble_readings']).deviceId) });
       default:
         return t(`sync.kind.${row.kind}`);
     }

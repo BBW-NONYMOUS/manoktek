@@ -489,6 +489,7 @@ const en = {
       save_thresholds: 'Risk ranges: %{name}',
       save_alert_settings: 'Alert settings',
       send_command: '%{name}: turn %{state}',
+      ble_readings: 'Bluetooth readings: %{name}',
     },
     unsyncedLogout: {
       one: '1 change on this phone is not synced yet. Logging out deletes it.',
