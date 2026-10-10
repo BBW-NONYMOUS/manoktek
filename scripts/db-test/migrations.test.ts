@@ -435,3 +435,97 @@ describe('profile photos', () => {
     );
   });
 });
+
+describe('Bluetooth readings (ingest_ble_readings)', () => {
+  const record = (recordedAt: Date, over: Record<string, unknown> = {}) => ({
+    recorded_at: recordedAt.toISOString(),
+    temperature: 28.4,
+    humidity: 61.2,
+    dht_status: 'valid',
+    dht_valid_samples: 30,
+    ammonia_ppm: 12.3,
+    below_detection: false,
+    ammonia_status: 'valid',
+    ammonia_valid_samples: 29,
+    ...over,
+  });
+  const fiveMin = (minutesAgo: number) => {
+    const t = Date.now() - minutesAgo * 60_000;
+    return new Date(Math.floor(t / 300_000) * 300_000);
+  };
+  const ingest = (userId: string, records: unknown) =>
+    as<{ n: number }>(userId, 'select public.ingest_ble_readings($1, $2::jsonb) as n', [device, JSON.stringify(records)]);
+
+  it('the assigned operator can upload records', async () => {
+    const at = fiveMin(60);
+    const [{ n }] = await ingest(operator, [record(at)]);
+    assert.equal(n, 2);
+    const dht = await one<{ temperature: string; validation_status: string; valid_samples: number }>(
+      `select temperature::text, validation_status::text, valid_samples from dht22_readings where device_id = $1 and recorded_at = $2`,
+      [device, at.toISOString()],
+    );
+    assert.deepEqual(dht, { temperature: '28.40', validation_status: 'valid', valid_samples: 30 });
+    const nh3 = await one<{ ammonia_ppm: string }>(
+      `select ammonia_ppm::text from ammonia_readings where device_id = $1 and recorded_at = $2`,
+      [device, at.toISOString()],
+    );
+    assert.equal(nh3.ammonia_ppm, '12.30');
+  });
+
+  it('replaying the same records inserts nothing', async () => {
+    const [{ n }] = await ingest(operator, [record(fiveMin(60))]);
+    assert.equal(n, 0);
+  });
+
+  it('a user not assigned to the device is refused', async () => {
+    await rejectsWith(ingest(stranger, [record(fiveMin(55))]), '42501');
+  });
+
+  it('more than 288 records is refused', async () => {
+    const many = Array.from({ length: 289 }, (_, i) => record(new Date(fiveMin(2000).getTime() + i * 300_000)));
+    await rejectsWith(ingest(operator, many), '22023', /288/);
+  });
+
+  it('an empty upload is refused', async () => {
+    await rejectsWith(ingest(operator, []), '22023');
+  });
+
+  it('a record from the future is refused', async () => {
+    await rejectsWith(ingest(operator, [record(new Date(Date.now() + 15 * 60_000))]), '22023', /future/);
+  });
+
+  it('invalid DHT data is stored without values', async () => {
+    const at = fiveMin(50);
+    await ingest(operator, [record(at, { dht_status: 'invalid', dht_valid_samples: 0 })]);
+    const dht = await one<{ temperature: string | null }>(
+      `select temperature::text from dht22_readings where device_id = $1 and recorded_at = $2`,
+      [device, at.toISOString()],
+    );
+    assert.equal(dht.temperature, null);
+  });
+
+  it('last_seen moves forward, never back, and a fresh record marks the node online', async () => {
+    await db.query(`update devices set status = 'offline', last_seen = now() - interval '1 day' where id = $1`, [device]);
+    await ingest(operator, [record(fiveMin(1))]);
+    const a = await one<{ last_seen: string; status: string }>(`select last_seen::text, status::text from devices where id = $1`, [device]);
+    assert.equal(a.status, 'online');
+    await ingest(operator, [record(fiveMin(40))]);
+    const b = await one<{ last_seen: string }>(`select last_seen::text from devices where id = $1`, [device]);
+    assert.equal(b.last_seen, a.last_seen);
+  });
+
+  it('admins can set serial_id, which changes the config version and must be unique', async () => {
+    const v0 = (await one<{ v: string }>(`select config_updated_at::text as v from devices where id = $1`, [device])).v;
+    await as(admin, `update devices set serial_id = 'MANOKTEK-ESP32-001' where id = $1`, [device]);
+    const v1 = (await one<{ v: string }>(`select config_updated_at::text as v from devices where id = $1`, [device])).v;
+    assert.notEqual(v1, v0);
+    await rejectsWith(
+      as(
+        admin,
+        `insert into devices (device_name, house_id, node_location, serial_id) values ('node-2', $1, 'front', 'MANOKTEK-ESP32-001')`,
+        [house],
+      ),
+      '23505',
+    );
+  });
+});

@@ -96,6 +96,8 @@ export type DeviceRow = {
   calibration_notes: string | null;
   calibrated_at: string | null;
   calibrated_by: string | null;
+  /** Serial key id printed on the node (e.g. MANOKTEK-ESP32-001), checked over Bluetooth. */
+  serial_id: string | null;
   created_at: string;
   /** Changes only when an admin-editable column changes (not on heartbeats). */
   config_updated_at: string;
@@ -322,6 +324,7 @@ export type Database = {
       };
       rotate_device_key: { Args: { p_device_id: string }; Returns: string };
       set_my_avatar: { Args: { p_path: string | null }; Returns: ProfileRow };
+      ingest_ble_readings: { Args: { p_device_id: string; p_records: Json }; Returns: number };
       register_push_token: { Args: { p_token: string; p_platform: string; p_muted?: boolean }; Returns: undefined };
       classify_value: {
         Args: { p_parameter: Enums['parameter_type']; p_value: number };
