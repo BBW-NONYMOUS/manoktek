@@ -76,6 +76,15 @@
           "cameraPermission": "ManokTek uses the camera so you can take a profile picture.",
           "microphonePermission": false
         }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": [],
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "ManokTek uses Bluetooth to receive readings from your sensor node."
+        }
       ]
     ],
     "experiments": {
