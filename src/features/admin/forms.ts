@@ -26,6 +26,10 @@ export const toNumber = (v: string) => Number(v.trim());
 export const toNullableNumber = (v: string) => (v.trim() === '' ? null : Number(v.trim()));
 export const fromNumber = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
 
+/** Optional serial key id printed on an ESP32 node (checked over Bluetooth). */
+export const serialIdField = z.string().trim().max(64, 'At most 64 characters');
+export const toNullableText = (v: string) => (v.trim() === '' ? null : v.trim());
+
 export const PH_MOBILE = /^(\+63|0)9\d{9}$/;
 export const USERNAME = /^[a-zA-Z0-9_.-]{3,40}$/;
 

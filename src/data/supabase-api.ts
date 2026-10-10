@@ -436,7 +436,7 @@ export const supabaseApi: ManokApi = {
       : await sb.from('devices').insert(input).select('*').single();
     if (error) {
       if (error.code === '23505') {
-        throw new ApiError('That device name, or that position in this house, is already used.', error.code);
+        throw new ApiError('That device name, serial key id, or position in this house is already used.', error.code);
       }
       fail(error);
     }

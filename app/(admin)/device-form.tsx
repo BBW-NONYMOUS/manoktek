@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { Banner, Button, Card, ChoiceChips, Screen, Text, TextField } from '@/components';
 import { api, ApiError, type NodeLocation } from '@/data';
 import { qk } from '@/data/query-keys';
+import { serialIdField, toNullableText } from '@/features/admin/forms';
 import { useAllDevices, useProfiles } from '@/features/admin/hooks';
 import { useHouses } from '@/features/dashboard/hooks';
 import { makeStyles } from '@/theme';
@@ -21,6 +22,7 @@ const schema = z.object({
   house_id: z.string().min(1, 'Choose a poultry house'),
   node_location: z.enum(['center', 'front', 'middle', 'rear']),
   assigned_user_id: z.string(),
+  serial_id: serialIdField,
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -44,9 +46,10 @@ export default function DeviceFormScreen() {
           house_id: existing.house_id,
           node_location: existing.node_location,
           assigned_user_id: existing.assigned_user_id ?? '',
+          serial_id: existing.serial_id ?? '',
         }
       : undefined,
-    defaultValues: { device_name: '', house_id: houseId ?? '', node_location: 'center', assigned_user_id: '' },
+    defaultValues: { device_name: '', house_id: houseId ?? '', node_location: 'center', assigned_user_id: '', serial_id: '' },
   });
 
   const invalidate = () =>
@@ -65,6 +68,7 @@ export default function DeviceFormScreen() {
         house_id: v.house_id,
         node_location: v.node_location,
         assigned_user_id: v.assigned_user_id || null,
+        serial_id: toNullableText(v.serial_id),
       });
       await invalidate();
       router.back();
@@ -110,6 +114,20 @@ export default function DeviceFormScreen() {
               error={fieldState.error?.message}
               autoCapitalize="characters"
               hint="e.g. MT-GH-REAR"
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="serial_id"
+          render={({ field, fieldState }) => (
+            <TextField
+              label="Serial key id"
+              value={field.value}
+              onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              autoCapitalize="characters"
+              hint="Printed on the ESP32, e.g. MANOKTEK-ESP32-001"
             />
           )}
         />

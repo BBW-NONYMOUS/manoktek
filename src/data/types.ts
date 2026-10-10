@@ -98,6 +98,8 @@ export interface DeviceInput {
   house_id: string;
   node_location: NodeLocation;
   assigned_user_id: string | null;
+  /** Serial key id printed on the node, e.g. MANOKTEK-ESP32-001 */
+  serial_id?: string | null;
 }
 
 export interface CreateUserInput {
