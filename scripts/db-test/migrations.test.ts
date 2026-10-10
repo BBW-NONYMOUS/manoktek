@@ -507,19 +507,60 @@ describe('Bluetooth readings (ingest_ble_readings)', () => {
     assert.equal(dht.temperature, null);
   });
 
-  it('last_seen moves forward, never back, and a fresh record marks the node online', async () => {
+  it('uploading readings does not change whether the node is online', async () => {
     await db.query(`update devices set status = 'offline', last_seen = now() - interval '1 day' where id = $1`, [
       device,
     ]);
-    await ingest(operator, [record(fiveMin(1))]);
-    const a = await one<{ last_seen: string; status: string }>(
-      `select last_seen::text, status::text from devices where id = $1`,
+    await ingest(operator, [record(fiveMin(15))]);
+    const d = await one<{ status: string; stale: boolean }>(
+      `select status::text, last_seen < now() - interval '1 hour' as stale from devices where id = $1`,
       [device],
     );
-    assert.equal(a.status, 'online');
-    await ingest(operator, [record(fiveMin(40))]);
-    const b = await one<{ last_seen: string }>(`select last_seen::text from devices where id = $1`, [device]);
-    assert.equal(b.last_seen, a.last_seen);
+    assert.deepEqual(d, { status: 'offline', stale: true });
+  });
+
+  it('a heartbeat keeps a Bluetooth node online across maintenance and logs the reconnection', async () => {
+    await db.query(`update devices set status = 'online', last_seen = now() - interval '10 minutes' where id = $1`, [
+      device,
+    ]);
+    await db.query(`select public.run_maintenance()`);
+    assert.equal((await one<{ s: string }>(`select status::text as s from devices where id = $1`, [device])).s, 'offline');
+
+    await as(operator, 'select public.ble_heartbeat($1)', [device]);
+    const d = await one<{ status: string; fresh: boolean }>(
+      `select status::text, last_seen > now() - interval '1 minute' as fresh from devices where id = $1`,
+      [device],
+    );
+    assert.deepEqual(d, { status: 'online', fresh: true });
+    const open = await one<{ n: number }>(
+      `select count(*)::int as n from device_events where device_id = $1 and event_type = 'disconnected' and ended_at is null`,
+      [device],
+    );
+    assert.equal(open.n, 0);
+    const back = await one<{ n: number }>(
+      `select count(*)::int as n from device_events where device_id = $1 and event_type = 'reconnected'`,
+      [device],
+    );
+    assert.ok(back.n >= 1);
+
+    await db.query(`select public.run_maintenance()`);
+    assert.equal((await one<{ s: string }>(`select status::text as s from devices where id = $1`, [device])).s, 'online');
+  });
+
+  it('a heartbeat for a device the user cannot access is refused', async () => {
+    await rejectsWith(as(stranger, 'select public.ble_heartbeat($1)', [device]), '42501');
+  });
+
+  it('values outside the sensor range are refused', async () => {
+    await rejectsWith(ingest(operator, [record(fiveMin(45), { humidity: 150 })]), '22023', /range/);
+  });
+
+  it('more than 30 valid samples is refused', async () => {
+    await rejectsWith(ingest(operator, [record(fiveMin(45), { dht_valid_samples: 31 })]), '22023', /samples/);
+  });
+
+  it('a record not on a 5-minute boundary is refused', async () => {
+    await rejectsWith(ingest(operator, [record(new Date(fiveMin(45).getTime() + 60_000))]), '22023', /5-minute/);
   });
 
   it('admins can set serial_id, which changes the config version and must be unique', async () => {

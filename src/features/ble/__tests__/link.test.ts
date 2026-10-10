@@ -59,9 +59,11 @@ function fakeSession(over: Partial<BleSession> = {}) {
 function setup(over: Partial<BleSession> = {}) {
   const fake = fakeSession(over);
   const ingest = jest.fn<Promise<void>, [string, ReadingRecord[]]>(async () => undefined);
+  const heartbeat = jest.fn<Promise<void>, [string]>(async () => undefined);
   const deps: LinkDeps = {
     session: fake.session,
     ingest,
+    heartbeat,
     now: () => Date.now(),
     setTimeout: ((fn: () => void, ms: number) => setTimeout(fn, ms)) as typeof setTimeout,
     clearTimeout: ((id: ReturnType<typeof setTimeout>) => clearTimeout(id)) as typeof clearTimeout,
@@ -69,7 +71,7 @@ function setup(over: Partial<BleSession> = {}) {
     clearInterval: ((id: ReturnType<typeof setInterval>) => clearInterval(id)) as typeof clearInterval,
   };
   const link = createBleLink(deps);
-  return { fake, ingest, link };
+  return { fake, ingest, heartbeat, link };
 }
 
 describe('BleLink', () => {
@@ -209,5 +211,67 @@ describe('BleLink', () => {
     fake.message!(msg(1));
     await jest.advanceTimersByTimeAsync(5 * 60_000 + 10_000);
     expect(link.getSnapshot().uploadError).toBeNull();
+  });
+
+  it('sends a heartbeat every 60 s while connected, not while reconnecting', async () => {
+    const { fake, heartbeat, link } = setup();
+    await link.connect(PAIRING);
+    expect(heartbeat).toHaveBeenCalledWith('d1');
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(heartbeat).toHaveBeenCalledTimes(2);
+    fake.connectFails = 100;
+    fake.lost!();
+    await jest.advanceTimersByTimeAsync(180_000);
+    expect(heartbeat).toHaveBeenCalledTimes(2);
+  });
+
+  it('Bluetooth turned off while connected waits for the radio instead of retrying', async () => {
+    const { fake, link } = setup();
+    await link.connect(PAIRING);
+    fake.radio!('off');
+    fake.lost!();
+    expect(link.getSnapshot().state).toBe('bluetooth_off');
+    await jest.advanceTimersByTimeAsync(120_000);
+    expect(fake.connectCalls).toHaveLength(1);
+    fake.radio!('on');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(fake.connectCalls).toHaveLength(2);
+    expect(link.getSnapshot().state).toBe('connected');
+  });
+
+  it('two connect attempts at once connect only once', async () => {
+    let release: () => void = () => undefined;
+    const { fake, link } = setup();
+    const slow = fake.session.connect;
+    fake.session.connect = async (...a) => {
+      await new Promise<void>((r) => (release = r));
+      return slow(...a);
+    };
+    const first = link.connect(PAIRING);
+    const second = link.connect(PAIRING);
+    await jest.advanceTimersByTimeAsync(0);
+    release();
+    await Promise.all([first, second]);
+    expect(fake.connectCalls).toHaveLength(1);
+    expect(link.getSnapshot().state).toBe('connected');
+  });
+
+  it('messages after the user disconnects are ignored', async () => {
+    const { fake, link } = setup();
+    await link.connect(PAIRING);
+    await link.disconnect();
+    fake.message!(msg(0));
+    expect(link.getSnapshot().windowCount).toBe(0);
+  });
+
+  it('reset (sign-out) disconnects and drops the open window', async () => {
+    const { fake, ingest, link } = setup();
+    await link.connect(PAIRING);
+    fake.message!(msg(0));
+    await link.reset();
+    expect(fake.disconnects).toBe(1);
+    expect(link.getSnapshot()).toMatchObject({ state: 'idle', windowCount: 0, lastSample: null });
+    await jest.advanceTimersByTimeAsync(10 * 60_000);
+    expect(ingest).not.toHaveBeenCalled();
   });
 });

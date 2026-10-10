@@ -345,14 +345,31 @@ export const offlineApi: ManokApi = {
   registerPushToken: (token, platform, muted) => remote.registerPushToken(token, platform, muted),
   removePushToken: (token) => remote.removePushToken(token),
 
+  // Not via write(): no one is looking at a screen when a window closes, so a
+  // refused upload must stay in Sync issues instead of being dropped with an error.
   ingestBleReadings: async (deviceId, records) => {
-    await write(
-      'ble_readings',
-      `ble:${deviceId}`,
-      { deviceId, records },
-      async () => undefined,
-      () => undefined,
-    );
+    const local = await db();
+    await local.transaction(async (tx) => {
+      const clientId = uuid.v4();
+      const payload = { deviceId, records };
+      await enqueue(tx, {
+        clientId,
+        kind: 'ble_readings',
+        entity: `ble:${deviceId}`,
+        payload,
+        base: null,
+        queuedAt: new Date().toISOString(),
+      });
+      const row = await getOutboxRow(tx, clientId);
+      if (row) await applyLocal(tx, row);
+    });
+    await syncEngine.refreshStatus();
+    if (isOnline() && syncEngine.currentUser) await syncEngine.sync();
+  },
+
+  // A heartbeat only means something now; never queued.
+  bleHeartbeat: async (deviceId) => {
+    if (isOnline()) await remote.bleHeartbeat(deviceId);
   },
 
   // ---- admin -----------------------------------------------------------------------

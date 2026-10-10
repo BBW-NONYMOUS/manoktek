@@ -81,6 +81,8 @@ export interface ManokApi {
   removePushToken(token: string): Promise<void>;
   /** Validated 5-minute records built from Bluetooth samples; saved locally first, synced when online. */
   ingestBleReadings(deviceId: string, records: ReadingRecord[]): Promise<void>;
+  /** The phone is connected to this node over Bluetooth right now (keeps it online on the server). */
+  bleHeartbeat(deviceId: string): Promise<void>;
 
   // ---- admin -------------------------------------------------------------
   listProfiles(): Promise<Profile[]>;

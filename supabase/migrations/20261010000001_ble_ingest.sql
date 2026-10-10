@@ -33,6 +33,8 @@ $$;
 -- ingest_ble_readings — same record shape and rules as device-api `sync`.
 -- Duplicates (device_id, recorded_at) are ignored, so retries and the WiFi
 -- path uploading the same window never double-count. Returns rows inserted.
+-- It does not touch devices.last_seen/status: queued records can arrive long
+-- after the node went away. Liveness comes from ble_heartbeat below.
 -- ---------------------------------------------------------------------------
 create type public.ble_reading_record as (
   recorded_at           timestamptz,
@@ -54,7 +56,6 @@ declare
   v_count   integer;
   v_dht     integer;
   v_nh3     integer;
-  v_latest  timestamptz;
 begin
   if not public.is_active_user() or not public.can_access_device(p_device_id) then
     raise exception 'No access to this sensor node' using errcode = '42501';
@@ -73,6 +74,23 @@ begin
   end if;
   if exists (select 1 from jsonb_populate_recordset(null::public.ble_reading_record, p_records) where recorded_at > now() + interval '5 minutes') then
     raise exception 'A record is in the future (check the phone clock)' using errcode = '22023';
+  end if;
+  -- Records are whole wall-clock 5-minute windows (the app aligns them).
+  if exists (select 1 from jsonb_populate_recordset(null::public.ble_reading_record, p_records)
+             where extract(epoch from recorded_at)::numeric % 300 <> 0) then
+    raise exception 'Each record must end on a 5-minute boundary' using errcode = '22023';
+  end if;
+  -- Physical sensor ranges (src/shared/risk/window.ts SENSOR_RANGE) and 30 samples per window.
+  if exists (select 1 from jsonb_populate_recordset(null::public.ble_reading_record, p_records)
+             where temperature not between -40 and 80
+                or humidity not between 0 and 100
+                or ammonia_ppm not between 0 and 500) then
+    raise exception 'A value is outside the sensor range' using errcode = '22023';
+  end if;
+  if exists (select 1 from jsonb_populate_recordset(null::public.ble_reading_record, p_records)
+             where dht_valid_samples not between 0 and 30
+                or ammonia_valid_samples not between 0 and 30) then
+    raise exception 'Valid samples must be between 0 and 30' using errcode = '22023';
   end if;
 
   insert into public.dht22_readings (device_id, temperature, humidity, validation_status, valid_samples, recorded_at)
@@ -95,15 +113,44 @@ begin
   on conflict (device_id, recorded_at) do nothing;
   get diagnostics v_nh3 = row_count;
 
-  select max(recorded_at) into v_latest from jsonb_populate_recordset(null::public.ble_reading_record, p_records);
-  update public.devices
-     set last_seen = greatest(coalesce(last_seen, '-infinity'::timestamptz), v_latest),
-         status = case when v_latest >= now() - interval '10 minutes' then 'online'::public.device_status else status end
-   where id = p_device_id;
-
   return v_dht + v_nh3;
 end;
 $$;
 
 revoke execute on function public.ingest_ble_readings(uuid, jsonb) from anon, public;
 grant execute on function public.ingest_ble_readings(uuid, jsonb) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- ble_heartbeat — the phone calls this about every minute while connected to
+-- the node over Bluetooth. Same as the device-api heartbeat: last_seen = now,
+-- online, and when the node was offline, close the open "disconnected" event
+-- and log "reconnected" (run_maintenance marks silent nodes offline).
+-- ---------------------------------------------------------------------------
+create or replace function public.ble_heartbeat(p_device_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_was public.device_status;
+begin
+  if not public.is_active_user() or not public.can_access_device(p_device_id) then
+    raise exception 'No access to this sensor node' using errcode = '42501';
+  end if;
+
+  select status into v_was from public.devices where id = p_device_id for update;
+  update public.devices set last_seen = now(), status = 'online' where id = p_device_id;
+
+  if v_was = 'offline' then
+    update public.device_events
+       set ended_at = now()
+     where id = (select id from public.device_events
+                  where device_id = p_device_id and event_type = 'disconnected' and ended_at is null
+                  order by started_at desc limit 1);
+    insert into public.device_events (device_id, event_type, details, started_at)
+    values (p_device_id, 'reconnected', 'Back online (Bluetooth)', now());
+  end if;
+end;
+$$;
+
+revoke execute on function public.ble_heartbeat(uuid) from anon, public;
+grant execute on function public.ble_heartbeat(uuid) to authenticated, service_role;

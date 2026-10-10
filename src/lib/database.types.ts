@@ -325,6 +325,7 @@ export type Database = {
       rotate_device_key: { Args: { p_device_id: string }; Returns: string };
       set_my_avatar: { Args: { p_path: string | null }; Returns: ProfileRow };
       ingest_ble_readings: { Args: { p_device_id: string; p_records: Json }; Returns: number };
+      ble_heartbeat: { Args: { p_device_id: string }; Returns: undefined };
       register_push_token: { Args: { p_token: string; p_platform: string; p_muted?: boolean }; Returns: undefined };
       classify_value: {
         Args: { p_parameter: Enums['parameter_type']; p_value: number };

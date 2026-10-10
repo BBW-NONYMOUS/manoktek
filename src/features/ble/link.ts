@@ -9,7 +9,7 @@ import { WindowCollector } from './collector';
 import { SCAN_TIMEOUT_MS } from './constants';
 import type { Pairing } from './pairings';
 import { parseSample, type BleSample } from './payload';
-import type { BleSession, FoundNode } from './session-types';
+import type { BleSession, FoundNode, Radio } from './session-types';
 
 export type LinkState =
   | 'idle'
@@ -38,6 +38,8 @@ export interface LinkSnapshot {
 export interface LinkDeps {
   session: BleSession;
   ingest: (deviceId: string, records: ReadingRecord[]) => Promise<void>;
+  /** Tell the server the node is alive (it marks nodes offline after a few silent minutes). */
+  heartbeat: (deviceId: string) => Promise<void>;
   now: () => number;
   setTimeout: typeof setTimeout;
   clearTimeout: typeof clearTimeout;
@@ -50,6 +52,8 @@ export type BleLink = ReturnType<typeof createBleLink>;
 const FLUSH_EVERY_MS = 10_000;
 const RECONNECT_MIN_MS = 2_000;
 const RECONNECT_MAX_MS = 30_000;
+/** More often than the server's offline timeout (alert_settings.offline_timeout_minutes, ≥ 1 min). */
+const HEARTBEAT_EVERY_MS = 60_000;
 
 export function createBleLink(deps: LinkDeps) {
   const { session } = deps;
@@ -78,6 +82,11 @@ export function createBleLink(deps: LinkDeps) {
   let scanTimer: ReturnType<typeof setTimeout> | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let flushTimer: ReturnType<typeof setInterval> | null = null;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  /** The phone's Bluetooth radio, as last reported. */
+  let radio: Radio = 'on';
+  /** The connection attempt in progress, so overlapping requests share it. */
+  let inFlight: Promise<void> | null = null;
 
   const send = (records: ReadingRecord[]) => {
     if (records.length === 0 || !pairing) return;
@@ -88,6 +97,7 @@ export function createBleLink(deps: LinkDeps) {
   };
 
   const onMessage = (value: string) => {
+    if (!wanted) return;
     const parsed = parseSample(value, 'base64');
     if (!parsed.ok) return emit({ badMessages: snap.badMessages + 1 });
     const { sample } = parsed;
@@ -111,6 +121,29 @@ export function createBleLink(deps: LinkDeps) {
     }, FLUSH_EVERY_MS);
   };
 
+  const beat = () => {
+    if (pairing) deps.heartbeat(pairing.deviceId).catch(() => undefined);
+  };
+
+  const startHeartbeat = () => {
+    stopHeartbeat();
+    beat();
+    heartbeatTimer = deps.setInterval(beat, HEARTBEAT_EVERY_MS);
+  };
+
+  const stopHeartbeat = () => {
+    if (heartbeatTimer) deps.clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  };
+
+  /** Bluetooth is off or not allowed: wait for the radio instead of retrying. */
+  const radioBlocked = () => {
+    if (radio === 'on') return false;
+    clearReconnect();
+    emit({ state: radio === 'off' ? 'bluetooth_off' : radio === 'unauthorized' ? 'permission_denied' : 'unavailable' });
+    return true;
+  };
+
   const clearReconnect = () => {
     if (reconnectTimer) deps.clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -125,12 +158,20 @@ export function createBleLink(deps: LinkDeps) {
   };
 
   const onLost = () => {
-    if (!wanted) return;
+    stopHeartbeat();
+    if (!wanted || radioBlocked()) return;
     emit({ state: 'reconnecting' });
     scheduleReconnect();
   };
 
-  async function tryConnect(): Promise<void> {
+  function tryConnect(): Promise<void> {
+    inFlight ??= attemptConnect().finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  }
+
+  async function attemptConnect(): Promise<void> {
     if (!wanted || !pairing) return;
     const target = pairing;
     try {
@@ -138,19 +179,24 @@ export function createBleLink(deps: LinkDeps) {
       if (!wanted || pairing !== target) return;
       attempt = 0;
       emit({ state: 'connected' });
+      startHeartbeat();
     } catch {
-      if (!wanted || pairing !== target) return;
-      if (snap.state === 'bluetooth_off' || snap.state === 'permission_denied') return;
+      if (!wanted || pairing !== target || radioBlocked()) return;
       emit({ state: 'reconnecting' });
       scheduleReconnect();
     }
   }
 
-  const unsubscribeRadio = session.onRadio((radio) => {
-    if (radio === 'off') return emit({ state: 'bluetooth_off' });
-    if (radio === 'unauthorized') return emit({ state: 'permission_denied' });
-    if (radio === 'unsupported') return emit({ state: 'unavailable' });
-    if (snap.state === 'bluetooth_off' || snap.state === 'permission_denied') {
+  const unsubscribeRadio = session.onRadio((next) => {
+    radio = next;
+    if (next !== 'on') {
+      stopHeartbeat();
+      radioBlocked();
+      return;
+    }
+    if (snap.state === 'bluetooth_off' || snap.state === 'permission_denied' || snap.state === 'reconnecting') {
+      clearReconnect();
+      attempt = 0;
       emit({ state: wanted ? 'connecting' : 'idle' });
       if (wanted) void tryConnect();
     }
@@ -213,14 +259,37 @@ export function createBleLink(deps: LinkDeps) {
     async disconnect() {
       wanted = false;
       clearReconnect();
+      stopHeartbeat();
       await session.disconnect();
       if (snap.state !== 'bluetooth_off' && snap.state !== 'unavailable') emit({ state: 'idle' });
+    },
+
+    /** Sign-out: disconnect and drop everything kept for the previous user. */
+    async reset() {
+      wanted = false;
+      pairing = null;
+      collector = new WindowCollector();
+      stopScan();
+      clearReconnect();
+      stopHeartbeat();
+      await session.disconnect();
+      emit({
+        state: snap.state === 'unavailable' ? 'unavailable' : 'idle',
+        found: [],
+        lastSample: null,
+        lastSampleAt: null,
+        windowCount: 0,
+        badMessages: 0,
+        wrongNode: 0,
+        uploadError: null,
+      });
     },
 
     dispose() {
       wanted = false;
       stopScan();
       clearReconnect();
+      stopHeartbeat();
       if (flushTimer) deps.clearInterval(flushTimer);
       flushTimer = null;
       unsubscribeRadio();

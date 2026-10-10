@@ -12,6 +12,7 @@ const getLink = () =>
   (link ??= createBleLink({
     session: bleSession,
     ingest: (deviceId, records) => api.ingestBleReadings(deviceId, records),
+    heartbeat: (deviceId) => api.bleHeartbeat(deviceId),
     now: Date.now,
     setTimeout,
     clearTimeout,

@@ -388,6 +388,11 @@ export const supabaseApi: ManokApi = {
     if (error) fail(error);
   },
 
+  async bleHeartbeat(deviceId) {
+    const { error } = await requireSupabase().rpc('ble_heartbeat', { p_device_id: deviceId });
+    if (error) fail(error);
+  },
+
   // ---- admin -------------------------------------------------------------
   async listProfiles() {
     const { data, error } = await requireSupabase().from('profiles').select('*').order('role').order('username');
