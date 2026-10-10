@@ -410,7 +410,7 @@ const ceb: Translations = {
     bluetoothOff: 'I-on ang Bluetooth aron makonektar.',
     permission: 'Tugoti ang Bluetooth permission aron makonektar.',
     openSettings: 'Ablihi ang settings',
-    unavailable: 'Walay Bluetooth sa web.',
+    unavailable: 'Walay Bluetooth niining bersyon sa app o niining device.',
     lastReading: 'Katapusang reading: %{value}',
     samples: '%{count} sa 30 ka sample niining 5 minutos',
     waiting: '%{count} naghulat nga ma-sync',

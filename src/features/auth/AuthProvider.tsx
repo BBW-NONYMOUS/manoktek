@@ -5,6 +5,7 @@ import { api, ApiError, type Profile } from '@/data';
 import type { AuthSession, SignUpInput } from '@/data/api';
 import { qk } from '@/data/query-keys';
 import { pickGoogleAccount, signOutGoogle } from '@/features/auth/google';
+import { resetBle } from '@/features/ble/useBle';
 import { unregisterPush } from '@/features/notifications/push';
 import { t } from '@/i18n';
 import { clearPersistedCache } from '@/lib/query';
@@ -62,6 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const signOut = useCallback(async () => {
+    // First, so no Bluetooth window is queued after this user's local data is wiped.
+    await resetBle().catch(() => undefined);
     await unregisterPush();
     await signOutGoogle();
     await api.signOut().catch(() => undefined);

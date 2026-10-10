@@ -415,7 +415,7 @@ const fil: Translations = {
     bluetoothOff: 'Buksan ang Bluetooth para kumonekta.',
     permission: 'Payagan ang Bluetooth permission para kumonekta.',
     openSettings: 'Buksan ang settings',
-    unavailable: 'Walang Bluetooth sa web.',
+    unavailable: 'Walang Bluetooth sa bersyong ito ng app o sa device na ito.',
     lastReading: 'Huling reading: %{value}',
     samples: '%{count} sa 30 sample ngayong 5 minuto',
     waiting: '%{count} naghihintay ma-sync',

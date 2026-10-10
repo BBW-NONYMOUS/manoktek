@@ -401,7 +401,7 @@ const en = {
     bluetoothOff: 'Turn on Bluetooth to connect.',
     permission: 'Allow Bluetooth permission to connect.',
     openSettings: 'Open settings',
-    unavailable: 'Bluetooth is not available on web.',
+    unavailable: 'Bluetooth is not available in this version of the app or on this device.',
     lastReading: 'Last reading: %{value}',
     samples: '%{count} of 30 samples this 5 minutes',
     waiting: '%{count} waiting to sync',

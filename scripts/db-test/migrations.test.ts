@@ -524,7 +524,10 @@ describe('Bluetooth readings (ingest_ble_readings)', () => {
       device,
     ]);
     await db.query(`select public.run_maintenance()`);
-    assert.equal((await one<{ s: string }>(`select status::text as s from devices where id = $1`, [device])).s, 'offline');
+    assert.equal(
+      (await one<{ s: string }>(`select status::text as s from devices where id = $1`, [device])).s,
+      'offline',
+    );
 
     await as(operator, 'select public.ble_heartbeat($1)', [device]);
     const d = await one<{ status: string; fresh: boolean }>(
@@ -544,7 +547,10 @@ describe('Bluetooth readings (ingest_ble_readings)', () => {
     assert.ok(back.n >= 1);
 
     await db.query(`select public.run_maintenance()`);
-    assert.equal((await one<{ s: string }>(`select status::text as s from devices where id = $1`, [device])).s, 'online');
+    assert.equal(
+      (await one<{ s: string }>(`select status::text as s from devices where id = $1`, [device])).s,
+      'online',
+    );
   });
 
   it('a heartbeat for a device the user cannot access is refused', async () => {

@@ -90,8 +90,8 @@ it('permission refused: explains and links to settings', () => {
   expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
 });
 
-it('web: Bluetooth is not available', () => {
+it('no Bluetooth (web, Expo Go, unsupported phone): says so without blaming the web', () => {
   mockBle.snap = snapshot({ state: 'unavailable' });
   render(<BluetoothScreen />);
-  expect(screen.getByText('Bluetooth is not available on web.')).toBeTruthy();
+  expect(screen.getByText('Bluetooth is not available in this version of the app or on this device.')).toBeTruthy();
 });

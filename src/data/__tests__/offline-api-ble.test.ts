@@ -39,7 +39,12 @@ beforeEach(async () => {
   const db = await memoryDb();
   mockSend.mockReset();
   mockHeartbeat.mockClear();
-  mockEngine = new SyncEngine({ openDb: async () => db, fetchPage: async () => [], send: mockSend, isOnline: () => true });
+  mockEngine = new SyncEngine({
+    openDb: async () => db,
+    fetchPage: async () => [],
+    send: mockSend,
+    isOnline: () => true,
+  });
   await mockEngine.start('u1');
   await mockEngine.whenReady();
   onlineManager.setOnline(true);

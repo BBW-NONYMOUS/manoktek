@@ -23,6 +23,13 @@ const getLink = () =>
 /** Peripheral we already started automatically (a manual Disconnect is not undone). */
 let autoStarted: string | null = null;
 
+/** Sign-out: disconnect, drop the open window and forget the sensor (it may not be the next user's). */
+export async function resetBle(): Promise<void> {
+  autoStarted = null;
+  usePairings.getState().forget();
+  await link?.reset();
+}
+
 /** Mounted once in the operator layout: reconnect to the saved sensor when the app opens. */
 export function useBleAutoConnect() {
   const pairing = usePairings((s) => s.pairing);

@@ -1,5 +1,5 @@
-import { PermissionsAndroid, Platform } from 'react-native';
-import { BleManager, State, type Subscription } from 'react-native-ble-plx';
+import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { BleErrorCode, BleManager, State, type Subscription } from 'react-native-ble-plx';
 
 import { BLE_DEVICE_NAME, BLE_READING_CHAR_UUID, BLE_SERVICE_UUID } from './constants';
 import type { BleSession, Radio } from './session-types';
@@ -10,13 +10,22 @@ export type { BleSession, FoundNode, Radio } from './session-types';
  * The only module that talks to react-native-ble-plx (Android/iOS).
  * One BleManager for the app, created on first use.
  */
+
+/** Expo Go and other builds without the native module: no Bluetooth (BleManager would throw). */
+const available = NativeModules.BlePlx != null;
+
 let manager: BleManager | null = null;
 const ble = () => (manager ??= new BleManager());
 
-let connectedId: string | null = null;
+/**
+ * Each connect() or disconnect() starts a new generation. Callbacks from an
+ * older one are ignored: ble-plx reports removed monitors as a cancelled error,
+ * and a stale "lost" would tear down the current connection.
+ */
+let generation = 0;
+/** The peripheral being connected or connected to (cancelled by disconnect). */
+let currentId: string | null = null;
 let subscriptions: Subscription[] = [];
-/** Set while we disconnect on purpose, so it is not reported as a lost link. */
-let closing = false;
 
 const RADIO: Partial<Record<State, Radio>> = {
   [State.PoweredOn]: 'on',
@@ -42,16 +51,23 @@ async function requestPermissions(): Promise<boolean> {
 }
 
 function clearSubscriptions() {
-  for (const s of subscriptions) s.remove();
+  const old = subscriptions;
   subscriptions = [];
+  for (const s of old) s.remove();
 }
 
+const cancel = (id: string) =>
+  ble()
+    .cancelDeviceConnection(id)
+    .catch(() => undefined);
+
 export const bleSession: BleSession = {
-  available: true,
+  available,
 
   requestPermissions,
 
   onRadio(cb) {
+    if (!available) return () => undefined;
     const sub = ble().onStateChange((state) => {
       const radio = RADIO[state];
       if (radio) cb(radio);
@@ -60,6 +76,7 @@ export const bleSession: BleSession = {
   },
 
   scan(onFound) {
+    if (!available) return () => undefined;
     // Not filtered by service UUID: many ESP32 sketches advertise only their name.
     void ble().startDeviceScan(null, { allowDuplicates: false }, (error, device) => {
       if (error || !device) return;
@@ -72,47 +89,49 @@ export const bleSession: BleSession = {
   },
 
   async connect(peripheralId, onMessage, onLost) {
+    if (!available) throw new Error('Bluetooth is not available in this build');
+    const gen = ++generation;
     clearSubscriptions();
     const m = ble();
-    if (connectedId && connectedId !== peripheralId) {
-      closing = true;
-      await m.cancelDeviceConnection(connectedId).catch(() => undefined);
-      closing = false;
-    }
+    if (currentId && currentId !== peripheralId) await cancel(currentId);
+    currentId = peripheralId;
+
+    const superseded = () => gen !== generation;
     if (!(await m.isDeviceConnected(peripheralId).catch(() => false))) {
       await m.connectToDevice(peripheralId, Platform.OS === 'android' ? { requestMTU: MTU } : undefined);
     }
+    if (superseded()) throw new Error('Connection was cancelled');
     await m.discoverAllServicesAndCharacteristicsForDevice(peripheralId);
-    connectedId = peripheralId;
+    if (superseded()) throw new Error('Connection was cancelled');
 
     let lost = false;
     const lose = () => {
-      if (lost || closing) return;
+      if (lost || superseded()) return;
       lost = true;
       clearSubscriptions();
-      connectedId = null;
+      currentId = null;
+      // Close the GATT link too (e.g. the characteristic is missing), so a retry starts clean.
+      void cancel(peripheralId);
       onLost();
     };
     subscriptions.push(m.onDeviceDisconnected(peripheralId, lose));
     subscriptions.push(
       m.monitorCharacteristicForDevice(peripheralId, BLE_SERVICE_UUID, BLE_READING_CHAR_UUID, (error, ch) => {
-        if (error) return lose();
+        if (superseded()) return;
+        if (error) {
+          if (error.errorCode !== BleErrorCode.OperationCancelled) lose();
+          return;
+        }
         if (ch?.value) onMessage(ch.value);
       }),
     );
   },
 
   async disconnect() {
+    generation++;
     clearSubscriptions();
-    if (!connectedId) return;
-    closing = true;
-    try {
-      await ble().cancelDeviceConnection(connectedId);
-    } catch {
-      /* already gone */
-    } finally {
-      connectedId = null;
-      closing = false;
-    }
+    const id = currentId;
+    currentId = null;
+    if (id && available) await cancel(id);
   },
 };

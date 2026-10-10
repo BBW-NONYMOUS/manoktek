@@ -58,7 +58,9 @@ Design: [docs/superpowers/specs/2026-10-10-ble-pairing-design.md](docs/superpowe
   `npx expo run:android`, or `eas build --profile development`), then use
   `npm run start:dev`.
 - **Needs the database migration** `supabase/migrations/20261010000001_ble_ingest.sql`
-  (`npx supabase db push`), which adds `ingest_ble_readings` and `devices.serial_id`.
+  (`npx supabase db push`), which adds `ingest_ble_readings`, `ble_heartbeat` and
+  `devices.serial_id`. While connected, the phone sends a heartbeat every minute so
+  the node shows online; with no phone nearby it shows offline, as a WiFi node would.
 - **Works while the app is open.** No readings are collected in the background.
 
 What the ESP32 must provide:

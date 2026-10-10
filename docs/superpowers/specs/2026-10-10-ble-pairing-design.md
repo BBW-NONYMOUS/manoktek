@@ -1,6 +1,6 @@
 # Bluetooth (BLE) pairing with the ESP32 node
 
-Date: 2026-10-10 · Status: approved in chat
+Date: 2026-10-10 · Status: approved in chat, implemented (heartbeat added after review)
 
 ## Goal
 
@@ -133,8 +133,15 @@ language plpgsql security definer set search_path = '' ...
   `valid_samples` 0–30, value ranges).
 - Inserts into `dht22_readings` and `ammonia_readings` with
   `on conflict (device_id, recorded_at) do nothing`.
-- Updates `devices.last_seen` to the newest `recorded_at` if newer, and sets
-  `status = 'online'` when that is within the last 10 minutes.
+- Also refuses (`22023`) records not on a 5-minute boundary, values outside the
+  sensor ranges, and valid samples outside 0–30.
+- Does **not** touch `devices.last_seen`/`status`: queued records can arrive long
+  after the node went away.
+- `ble_heartbeat(p_device_id)` (same access check) keeps a Bluetooth node online:
+  the phone calls it every 60 s while connected and online (the server marks a
+  node offline after `offline_timeout_minutes`, default 3). Like the `device-api`
+  heartbeat it sets `last_seen = now()`, `online`, and when the node was offline
+  closes the open `disconnected` event and logs `reconnected`.
 - `serial_id` is added to the `touch_device_config` comparison so admin edits
   keep conflict detection.
 
