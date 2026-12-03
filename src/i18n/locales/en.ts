@@ -414,7 +414,7 @@ const en = {
   ble: {
     connectDirect: 'Connect for live readings',
     directInfo:
-      'Works online and offline while this app is open. Live samples and 5-minute summaries are saved on this phone. Assign a registered node to enable cloud sync.',
+      'Works online and offline while this app is open. Live samples and 5-minute summaries are saved on this phone. With internet, the app registers you to this sensor automatically and uploads them to the cloud.',
     registerNode: 'Register this ESP32 and save to the database',
     registerInfo:
       'Adds this ESP32 as a sensor node (serial %{serial}) so its 5-minute records upload to the database and appear in Dashboard and Analytics.',

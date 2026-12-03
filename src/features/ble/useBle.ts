@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { api } from '@/data';
 
+import { BLE_DEFAULT_SERIAL } from './constants';
 import { createBleLink, type BleLink, type LinkSnapshot } from './link';
 import { loadLocalRecords, saveLocalRecords, transferLocalRecords } from './local-records';
 import { saveLocalSample, transferLocalSamples } from './local-samples';
@@ -44,6 +45,7 @@ let autoStarted: string | null = null;
 /** Sign-out: disconnect, drop the open window and forget the sensor (it may not be the next user's). */
 export async function resetBle(): Promise<void> {
   autoStarted = null;
+  claimTriedAt = 0;
   usePairings.getState().forget();
   await link?.reset();
 }
@@ -56,6 +58,53 @@ export function useBleAutoConnect() {
     autoStarted = pairing.peripheralId;
     void getLink().connect(pairing);
   }, [pairing]);
+}
+
+/** A refused or offline registration is tried again after this long. */
+const CLAIM_RETRY_MS = 60_000;
+let claimTriedAt = 0;
+let claiming = false;
+
+/**
+ * Mounted once in the operator layout. While the phone is connected directly
+ * (no registered node chosen), register the signed-in user to the node with
+ * the serial key id the ESP32 sends, then continue as that node so its data
+ * uploads. Until that works (offline, or no node has this serial) the readings
+ * stay on the phone and are uploaded once it does.
+ */
+export function BleAutoClaim(): null {
+  const l = getLink();
+  const snap = useSyncExternalStore(l.subscribe, l.getSnapshot);
+  const pairing = usePairings((s) => s.pairing);
+  const connected = snap.state === 'connected';
+  const sampleAt = snap.lastSampleAt;
+  const serial = snap.lastSample ? (snap.lastSample.serial ?? BLE_DEFAULT_SERIAL) : null;
+
+  useEffect(() => {
+    if (!pairing || pairing.deviceId || !connected || !serial || claiming) return;
+    if (Date.now() - claimTriedAt < CLAIM_RETRY_MS) return;
+    claiming = true;
+    claimTriedAt = Date.now();
+    void (async () => {
+      try {
+        const session = await api.getSession();
+        if (!session) return;
+        const deviceId = await api.claimBleNode(serial);
+        const current = usePairings.getState().pairing;
+        // Forgotten, re-paired or assigned by hand while the request was running.
+        if (!current || current.deviceId || current.peripheralId !== pairing.peripheralId) return;
+        const p: Pairing = { deviceId, peripheralId: current.peripheralId, serial, ownerId: session.userId };
+        usePairings.getState().pair(p);
+        await l.connect(p);
+      } catch {
+        // Offline, or an administrator has not added this serial yet: tried again later.
+      } finally {
+        claiming = false;
+      }
+    })();
+  }, [pairing, connected, serial, sampleAt, l]);
+
+  return null;
 }
 
 export function useBle(): LinkSnapshot & {

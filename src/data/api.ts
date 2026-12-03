@@ -88,6 +88,12 @@ export interface ManokApi {
   ingestBleSamples(deviceId: string, samples: SensorSample[]): Promise<void>;
   /** The phone is connected to this node over Bluetooth right now (keeps it online on the server). */
   bleHeartbeat(deviceId: string): Promise<void>;
+  /**
+   * Register the signed-in user to the node with this serial key id (the ESP32
+   * they are connected to) so its data may be uploaded. Returns the node id.
+   * Needs internet; fails with code P0002 when no node has this serial.
+   */
+  claimBleNode(serial: string): Promise<string>;
 
   // ---- admin -------------------------------------------------------------
   listProfiles(): Promise<Profile[]>;

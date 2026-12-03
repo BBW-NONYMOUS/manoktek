@@ -270,7 +270,9 @@ export default function BluetoothScreen() {
               subtitle={n.rssi === null ? n.peripheralId : `${n.peripheralId} · ${n.rssi} dBm`}
               onPress={() => {
                 ble.stopScan();
-                setPicking(n);
+                // Nothing to choose from: connect, and the app registers this user to the sensor by itself.
+                if (nodes.data?.length) setPicking(n);
+                else void ble.pairAndConnect(n, null, null);
               }}
             />
           ))}

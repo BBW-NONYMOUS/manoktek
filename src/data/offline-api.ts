@@ -388,6 +388,14 @@ export const offlineApi: ManokApi = {
     if (isOnline()) await remote.bleHeartbeat(deviceId);
   },
 
+  // Access is granted on the server; the node and its house then arrive with a sync.
+  claimBleNode: async (serial) => {
+    requireOnline();
+    const deviceId = await remote.claimBleNode(serial);
+    if (syncEngine.currentUser) await syncEngine.sync().catch(() => undefined);
+    return deviceId;
+  },
+
   // ---- admin -----------------------------------------------------------------------
   // Other users' details are not stored on the phone; user management runs on the server.
   async listProfiles() {

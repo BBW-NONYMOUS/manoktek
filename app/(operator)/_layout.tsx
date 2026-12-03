@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { AlertPopupHost } from '@/features/alerts/AlertPopup';
-import { useBleAutoConnect } from '@/features/ble/useBle';
+import { BleAutoClaim, useBleAutoConnect } from '@/features/ble/useBle';
 import { useStackHeaderOptions } from '@/features/navigation/headerOptions';
 import { SideMenu } from '@/features/navigation/SideMenu';
 import { useT } from '@/i18n';
@@ -16,6 +16,7 @@ export default function OperatorLayout() {
   useBleAutoConnect();
   return (
     <>
+      <BleAutoClaim />
       <Stack screenOptions={header}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="analytics" options={{ headerShown: false }} />

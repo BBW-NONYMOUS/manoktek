@@ -430,6 +430,12 @@ export const supabaseApi: ManokApi = {
     if (error) fail(error);
   },
 
+  async claimBleNode(serial) {
+    const { data, error } = await requireSupabase().rpc('claim_ble_node', { p_serial: serial });
+    if (error) fail(error);
+    return data as string;
+  },
+
   // ---- admin -------------------------------------------------------------
   async listProfiles() {
     const { data, error } = await requireSupabase().from('profiles').select('*').order('role').order('username');

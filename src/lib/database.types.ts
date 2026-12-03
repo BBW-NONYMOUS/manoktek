@@ -331,6 +331,7 @@ export type Database = {
       ingest_ble_readings: { Args: { p_device_id: string; p_records: Json }; Returns: number };
       ingest_ble_samples: { Args: { p_device_id: string; p_samples: Json }; Returns: number };
       ble_heartbeat: { Args: { p_device_id: string }; Returns: undefined };
+      claim_ble_node: { Args: { p_serial: string }; Returns: string };
       register_push_token: { Args: { p_token: string; p_platform: string; p_muted?: boolean }; Returns: undefined };
       classify_value: {
         Args: { p_parameter: Enums['parameter_type']; p_value: number };
