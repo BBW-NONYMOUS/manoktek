@@ -17,7 +17,7 @@ import { BleProblems } from '@/features/ble/BleProblems';
 import { useBle } from '@/features/ble/useBle';
 import { useHouseView } from '@/features/dashboard/hooks';
 import { sectionName } from '@/features/dashboard/labels';
-import { worstPerParameter, type NodeView } from '@/features/dashboard/model';
+import { withLiveSample, worstPerParameter, type NodeView } from '@/features/dashboard/model';
 import { AmmoniaRiskCard } from '@/features/dashboard/AmmoniaRiskCard';
 import { MenuButton } from '@/features/navigation/SideMenu';
 import { SyncBanner } from '@/features/sync/SyncBanner';
@@ -47,7 +47,8 @@ export default function HomeScreen() {
   const now = useNow();
   const { profile } = useAuth();
   const view = useHouseView(now);
-  const blePaired = useBle().pairing !== null;
+  const ble = useBle();
+  const blePaired = ble.pairing !== null;
 
   const frame = (children: ReactNode) => (
     <SheetLayout
@@ -95,7 +96,19 @@ export default function HomeScreen() {
     );
   }
 
-  const { house, views, summary, selected } = view;
+  const { house, summary } = view;
+  // The node this phone is connected to shows its live sample until it has a current 5-minute record.
+  const liveSample = ble.state === 'connected' ? ble.lastSample : null;
+  const liveAt = ble.lastSampleAt;
+  const liveDeviceId = liveSample && liveAt !== null ? (ble.pairing?.deviceId ?? null) : null;
+  const views = view.views.map((v) =>
+    liveSample && liveAt !== null && v.node.device_id === liveDeviceId
+      ? withLiveSample(v, liveSample, liveAt, view.thresholds, now)
+      : v,
+  );
+  const selected = view.selected
+    ? (views.find((v) => v.node.device_id === view.selected!.node.device_id) ?? view.selected)
+    : null;
   const focus: NodeView[] = selected ? [selected] : views;
   const multiNode = views.length > 1;
 

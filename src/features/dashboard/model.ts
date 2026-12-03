@@ -5,6 +5,7 @@
 import type { DeviceHealth } from '@/components/StatusChip';
 import type { NodeLocation, NodeStatus } from '@/data/types';
 import {
+  AMMONIA_DETECTION_LIMIT_PPM,
   aggregateHouseRisk,
   classifyReading,
   riskScore,
@@ -59,6 +60,50 @@ export function toNodeView(node: NodeStatus, thresholds: readonly ThresholdBand[
     readingAt,
     stale: !readingAt || now - new Date(readingAt).getTime() > STALE_AFTER_MS,
   };
+}
+
+/** A live Bluetooth sample older than this is not shown on the cards. */
+export const LIVE_SAMPLE_MAX_AGE_MS = 60_000;
+
+/** Latest raw values from the sensor; NaN = that sensor failed to read. */
+export interface LiveSample {
+  temperature: number;
+  humidity: number;
+  ammonia: number;
+}
+
+/**
+ * Validated 5-minute records need most of a window, so right after connecting
+ * (or after an incomplete window) the node has no current record although the
+ * sensor is sending. Until a current record exists, show the live sample for
+ * the values that are missing or stale. Current records are never replaced.
+ */
+export function withLiveSample(
+  view: NodeView,
+  sample: LiveSample,
+  sampleAt: number,
+  thresholds: readonly ThresholdBand[],
+  now = Date.now(),
+): NodeView {
+  if (now - sampleAt > LIVE_SAMPLE_MAX_AGE_MS) return view;
+  const current = (at: string | null) => !!at && now - new Date(at).getTime() <= STALE_AFTER_MS;
+  const at = new Date(sampleAt).toISOString();
+  const node: NodeStatus = { ...view.node };
+  let changed = false;
+
+  if (!current(node.dht_recorded_at) && (Number.isFinite(sample.temperature) || Number.isFinite(sample.humidity))) {
+    node.temperature = Number.isFinite(sample.temperature) ? sample.temperature : null;
+    node.humidity = Number.isFinite(sample.humidity) ? sample.humidity : null;
+    node.dht_recorded_at = at;
+    changed = true;
+  }
+  if (!current(node.ammonia_recorded_at) && Number.isFinite(sample.ammonia)) {
+    node.ammonia_ppm = sample.ammonia;
+    node.ammonia_below_detection = sample.ammonia < AMMONIA_DETECTION_LIMIT_PPM;
+    node.ammonia_recorded_at = at;
+    changed = true;
+  }
+  return changed ? toNodeView(node, thresholds, now) : view;
 }
 
 export function sortNodes<T extends { node: NodeStatus }>(views: T[]): T[] {

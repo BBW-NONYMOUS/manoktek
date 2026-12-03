@@ -1,7 +1,7 @@
 import type { NodeStatus } from '@/data/types';
 import { DEFAULT_THRESHOLDS } from '@/shared/risk';
 
-import { deviceHealth, summarizeHouse, toNodeView, worstPerParameter } from '../model';
+import { deviceHealth, summarizeHouse, toNodeView, withLiveSample, worstPerParameter } from '../model';
 
 const NOW = Date.parse('2026-10-07T07:00:00Z');
 const recent = new Date(NOW - 2 * 60_000).toISOString();
@@ -73,5 +73,46 @@ describe('house summary', () => {
       true,
     );
     expect(views[0].stale).toBe(false);
+  });
+});
+
+describe('withLiveSample', () => {
+  const noRecord = node({
+    temperature: null,
+    humidity: null,
+    dht_recorded_at: null,
+    ammonia_ppm: null,
+    ammonia_recorded_at: null,
+    dht_latest_status: 'incomplete',
+    ammonia_latest_status: 'incomplete',
+  });
+  const sample = { temperature: 29.7, humidity: 77.2, ammonia: 0 };
+
+  it('shows the live sample while the node has no validated record', () => {
+    const v = withLiveSample(toNodeView(noRecord, DEFAULT_THRESHOLDS, NOW), sample, NOW - 5_000, DEFAULT_THRESHOLDS, NOW);
+    expect(v.classification.temperature.value).toBe(29.7);
+    expect(v.classification.humidity.value).toBe(77.2);
+    expect(v.classification.humidity.level).toBe('moderate');
+    expect(v.node.ammonia_below_detection).toBe(true);
+    expect(v.stale).toBe(false);
+  });
+
+  it('keeps a current validated record', () => {
+    const view = toNodeView(node({}), DEFAULT_THRESHOLDS, NOW);
+    expect(withLiveSample(view, sample, NOW - 5_000, DEFAULT_THRESHOLDS, NOW)).toBe(view);
+  });
+
+  it('replaces a record that has gone stale', () => {
+    const old = new Date(NOW - 20 * 60_000).toISOString();
+    const view = toNodeView(node({ dht_recorded_at: old, ammonia_recorded_at: old }), DEFAULT_THRESHOLDS, NOW);
+    const v = withLiveSample(view, sample, NOW - 5_000, DEFAULT_THRESHOLDS, NOW);
+    expect(v.classification.temperature.value).toBe(29.7);
+  });
+
+  it('ignores an old sample and failed sensor values', () => {
+    const view = toNodeView(noRecord, DEFAULT_THRESHOLDS, NOW);
+    expect(withLiveSample(view, sample, NOW - 5 * 60_000, DEFAULT_THRESHOLDS, NOW)).toBe(view);
+    const v = withLiveSample(view, { temperature: NaN, humidity: NaN, ammonia: NaN }, NOW, DEFAULT_THRESHOLDS, NOW);
+    expect(v).toBe(view);
   });
 });
