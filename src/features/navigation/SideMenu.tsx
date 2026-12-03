@@ -9,7 +9,6 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { avatarUrl } from '@/lib/avatar';
 import { useSyncStatus } from '@/offline/status';
-import { usePreferences } from '@/store/preferences';
 import { elevation, makeStyles, useTheme } from '@/theme';
 
 const PANEL_WIDTH = 260;
@@ -27,7 +26,7 @@ interface Item {
 
 /**
  * Figma "Side Bar Burger Open": white panel with an orange outline, the
- * logo, peach menu rows, and the account footer (Switch Account / Log out).
+ * logo, peach menu rows, and the account footer (Log out).
  * Mounted once in the operator layout.
  */
 export function SideMenu() {
@@ -36,7 +35,7 @@ export function SideMenu() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { open, setOpen } = useSideMenu();
-  const { profile, isAdmin, signOut } = useAuth();
+  const { profile, signOut } = useAuth();
   const [visible, setVisible] = useState(open);
   const [x] = useState(() => new Animated.Value(-PANEL_WIDTH));
 
@@ -48,13 +47,12 @@ export function SideMenu() {
     );
   }, [open, x]);
 
+  // Exactly the Figma menu. Bluetooth and Admin tools are reached from Settings.
   const items: Item[] = [
     { label: t('menu.analytics'), href: '/analytics' },
-    { label: t('menu.bluetooth'), href: '/bluetooth' },
     { label: t('menu.settings'), href: '/settings' },
     { label: t('menu.about'), href: '/about' },
     { label: t('menu.help'), href: '/help' },
-    ...(isAdmin ? [{ label: t('menu.admin'), href: '/admin' as Href }] : []),
   ];
 
   const go = (href: Href) => {
@@ -62,22 +60,21 @@ export function SideMenu() {
     router.push(href);
   };
 
-  const logout = (forget: boolean) => {
+  const logout = () => {
     // Changes made offline live only on this phone until they sync.
     const { pending, issues } = useSyncStatus.getState();
     const unsynced = pending + issues;
-    showLogoutConfirm(forget, unsynced > 0 ? t('sync.unsyncedLogout', { count: unsynced }) : undefined);
+    showLogoutConfirm(unsynced > 0 ? t('sync.unsyncedLogout', { count: unsynced }) : undefined);
   };
 
-  const showLogoutConfirm = (forget: boolean, warning: string | undefined) =>
+  const showLogoutConfirm = (warning: string | undefined) =>
     Alert.alert(t('more.logoutConfirm'), warning, [
       { text: t('common.cancel'), style: 'cancel' },
       {
-        text: forget ? t('menu.switchAccount') : t('menu.logout'),
+        text: t('menu.logout'),
         style: 'destructive',
         onPress: () => {
           setOpen(false);
-          if (forget) usePreferences.getState().setLastAccount(null);
           void signOut();
         },
       },
@@ -135,15 +132,7 @@ export function SideMenu() {
             <Avatar name={name} photo={avatarUrl(profile?.avatar_path)} size={70} />
           </Pressable>
           <View style={styles.account}>
-            <Text variant="caption" numberOfLines={1}>
-              {t('menu.changeAccount')}
-            </Text>
-            <Pressable onPress={() => logout(true)} accessibilityRole="button" hitSlop={8} style={styles.linkHit}>
-              <Text variant="caption" color="info" style={styles.underline}>
-                {t('menu.switchAccount')}
-              </Text>
-            </Pressable>
-            <Pressable onPress={() => logout(false)} accessibilityRole="button" hitSlop={8} style={styles.linkHit}>
+            <Pressable onPress={logout} accessibilityRole="button" hitSlop={8} style={styles.linkHit}>
               <Text variant="caption" color="danger" style={styles.underline}>
                 {t('menu.logout')}
               </Text>

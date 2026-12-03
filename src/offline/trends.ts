@@ -1,5 +1,5 @@
 /**
- * Day/week trends from the local readings — the same buckets as the server's
+ * Trends from the local readings — the same buckets as the server's
  * get_trends(): aligned to Asia/Manila midnight (UTC+8, no DST; weeks start on
  * Monday), every bucket returned, empty buckets with null values.
  */
@@ -8,19 +8,24 @@ import type { Parameter, TrendPeriod, TrendPoint } from '@/data/types';
 const ORIGIN = Date.parse('2000-01-03T00:00:00+08:00');
 const MIN = 60_000;
 
-const PERIODS: Partial<Record<TrendPeriod, { bucket: number; span: number }>> = {
-  day: { bucket: 15 * MIN, span: 24 * 60 * MIN },
-  week: { bucket: 120 * MIN, span: 7 * 24 * 60 * MIN },
+const DAY = 24 * 60 * MIN;
+
+/** The server's buckets for every period (get_trends). */
+const PERIODS: Record<TrendPeriod, { bucket: number; span: number }> = {
+  day: { bucket: 15 * MIN, span: DAY },
+  week: { bucket: 120 * MIN, span: 7 * DAY },
+  month: { bucket: 12 * 60 * MIN, span: 30 * DAY },
+  year: { bucket: 7 * DAY, span: 364 * DAY },
 };
 
-/** Month/year need more history than the phone keeps. */
-export const isLocalPeriod = (period: TrendPeriod) => period in PERIODS;
+/** Month/year need more history than the local copy of the server keeps (7 days). */
+export const isLocalPeriod = (period: TrendPeriod) => period === 'day' || period === 'week';
 
-const bin = (t: number, bucket: number) => ORIGIN + Math.floor((t - ORIGIN) / bucket) * bucket;
+/** Start of the bucket `t` falls in (buckets aligned to Monday midnight, Manila). */
+export const bin = (t: number, bucket: number) => ORIGIN + Math.floor((t - ORIGIN) / bucket) * bucket;
 
 export function trendWindow(period: TrendPeriod, end: number): { start: number; end: number; bucket: number } {
   const p = PERIODS[period];
-  if (!p) throw new Error(`Period ${period} is not available offline`);
   const vEnd = bin(end, p.bucket) + p.bucket;
   return { start: vEnd - p.span, end: vEnd, bucket: p.bucket };
 }

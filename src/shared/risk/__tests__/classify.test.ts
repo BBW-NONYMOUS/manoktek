@@ -14,11 +14,11 @@ const T = DEFAULT_THRESHOLDS;
 
 describe('classifyReading — paper Table 8 fixtures', () => {
   const fixtures: [number, number, number, RiskLevel][] = [
-    [30.5, 65, 12, 'low'],
+    [30.5, 65, 12, 'moderate'],
     [33.8, 74, 14, 'moderate'],
-    [31.2, 68, 22, 'moderate'],
+    [31.2, 68, 22, 'high'],
     [36.4, 83, 27, 'high'],
-    [29.7, 60, 9, 'low'],
+    [29.7, 60, 9, 'moderate'],
   ];
 
   it.each(fixtures)('T=%p H=%p NH3=%p → %p', (temperature, humidity, ammonia, expected) => {
@@ -58,10 +58,13 @@ describe('continuous boundaries (no integer gaps)', () => {
 
   it.each([
     [0, 'low'],
-    [15, 'low'],
-    [15.5, 'moderate'],
-    [24, 'moderate'],
-    [24.99, 'moderate'],
+    [4.99, 'low'],
+    [5, 'moderate'],
+    [14.99, 'moderate'],
+    [15, 'high'],
+    [15.5, 'high'],
+    [24, 'high'],
+    [24.99, 'high'],
     [25, 'high'],
   ] as const)('ammonia %p → %p', (v, level) => {
     expect(classifyValue(v, nh3).level).toBe(level);
@@ -129,12 +132,35 @@ describe('advice', () => {
   });
 
   it('orders advice most serious first', () => {
-    const c = classifyReading({ temperature: 33, humidity: 85, ammonia: 10 }, T);
+    const c = classifyReading({ temperature: 33, humidity: 85, ammonia: 3 }, T);
     expect(adviceFor(c).map((a) => a.parameter)).toEqual(['humidity', 'temperature']);
   });
 
   it('returns a single all-good entry for Low conditions', () => {
-    const c = classifyReading({ temperature: 30, humidity: 60, ammonia: 10 }, T);
+    const c = classifyReading({ temperature: 30, humidity: 60, ammonia: 3 }, T);
     expect(adviceFor(c)).toEqual([{ parameter: null, level: 'low', issue: 'issue.allGood', action: 'action.allGood' }]);
   });
+});
+
+describe('stale below-detection flags', () => {
+  it.each([15, 28])('keeps %p ppm High despite a stale flag', (ammonia) => {
+    expect(
+      classifyReading({ temperature: 30, humidity: 60, ammonia, ammoniaBelowDetection: true }, T).ammonia.level,
+    ).toBe('high');
+  });
+  it('keeps a missing ammonia reading unknown', () => {
+    expect(
+      classifyReading({ temperature: 30, humidity: 60, ammonia: null, ammoniaBelowDetection: true }, T).ammonia.level,
+    ).toBeNull();
+  });
+});
+
+it('upgrades previous ammonia defaults from an offline cache', () => {
+  const legacy = [
+    { parameter: 'ammonia', risk_level: 'low', min_value: null, max_value: 15 },
+    { parameter: 'ammonia', risk_level: 'moderate', min_value: 15, max_value: 24.99 },
+    { parameter: 'ammonia', risk_level: 'high', min_value: 24.99, max_value: null },
+  ] as const;
+  expect(classifyReading({ temperature: null, humidity: null, ammonia: 5 }, legacy).ammonia.level).toBe('moderate');
+  expect(classifyReading({ temperature: null, humidity: null, ammonia: 15 }, legacy).ammonia.level).toBe('high');
 });

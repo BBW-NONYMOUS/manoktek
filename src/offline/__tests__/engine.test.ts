@@ -37,6 +37,19 @@ describe('SyncEngine', () => {
     db = await memoryDb();
   });
 
+  it('live uploads drain the outbox without repeatedly downloading history', async () => {
+    const fetchPage = jest.fn(emptyServer);
+    const e = engine(db, { fetchPage });
+    await e.start('u1');
+    await e.whenReady();
+    fetchPage.mockClear();
+    await queueAck(db, 'live-upload', 1);
+    await e.upload();
+    expect(await listOutbox(db)).toEqual([]);
+    expect(fetchPage).not.toHaveBeenCalled();
+    expect(useSyncStatus.getState().pending).toBe(0);
+  });
+
   it("erases another account's local data when a different user signs in", async () => {
     await setMeta(db, 'owner', 'someone-else');
     await putRecords(db, 'poultry_houses', [{ id: 'h1', device_id: null, ts: null, data: { id: 'h1' } }]);

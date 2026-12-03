@@ -56,31 +56,157 @@ function fakeSession(over: Partial<BleSession> = {}) {
   return s;
 }
 
-function setup(over: Partial<BleSession> = {}) {
+function setup(over: Partial<BleSession> = {}, extra: Partial<LinkDeps> = {}) {
   const fake = fakeSession(over);
   const ingest = jest.fn<Promise<void>, [string, ReadingRecord[]]>(async () => undefined);
   const heartbeat = jest.fn<Promise<void>, [string]>(async () => undefined);
+  const saveLocal = jest.fn(async (_p: Pairing, records: ReadingRecord[]) => records);
   const deps: LinkDeps = {
     session: fake.session,
     ingest,
     heartbeat,
+    saveLocal,
     now: () => Date.now(),
     setTimeout: ((fn: () => void, ms: number) => setTimeout(fn, ms)) as typeof setTimeout,
     clearTimeout: ((id: ReturnType<typeof setTimeout>) => clearTimeout(id)) as typeof clearTimeout,
     setInterval: ((fn: () => void, ms: number) => setInterval(fn, ms)) as typeof setInterval,
     clearInterval: ((id: ReturnType<typeof setInterval>) => clearInterval(id)) as typeof clearInterval,
+    ...extra,
   };
   const link = createBleLink(deps);
-  return { fake, ingest, heartbeat, link };
+  return { fake, ingest, heartbeat, saveLocal, link };
 }
 
 describe('BleLink', () => {
+  it('saves live samples immediately, once per ten-second slot, including light and relay states', async () => {
+    const saveSample = jest.fn(async () => undefined);
+    const { fake, link, ingest } = setup({}, { saveSample });
+    await link.connect(PAIRING);
+    const value = b64(JSON.stringify({ id: PAIRING.serial, t: 28, h: 60, nh3: 12, ldr: 2000, io: 7 }));
+    fake.message!(value);
+    fake.message!(value);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(saveSample).toHaveBeenCalledTimes(1);
+    expect(saveSample).toHaveBeenCalledWith(PAIRING, expect.objectContaining({
+      temperature: 28, humidity: 60, ammonia_ppm: 12, light_raw_adc: 2000,
+      is_dark: true, fan_on: true, bulb_on: true,
+    }));
+    expect(ingest).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(10_000);
+    fake.message!(value);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(saveSample).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a failed live sample with the original timestamp', async () => {
+    const saveSample = jest.fn(async () => undefined).mockRejectedValueOnce(new Error('disk full'));
+    const { fake, link } = setup({}, { saveSample });
+    await link.connect(PAIRING);
+    fake.message!(msg(0));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(link.getSnapshot().uploadError).toBe('disk full');
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(saveSample.mock.calls[1]).toEqual(saveSample.mock.calls[0]);
+    expect(link.getSnapshot().uploadError).toBeNull();
+  });
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(T0);
   });
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('records the reference sketch ammonia value as the reading', async () => {
+    const { fake, link, ingest } = setup();
+    await link.connect(PAIRING);
+    for (let i = 0; i < 30; i++) {
+      fake.message!(b64(JSON.stringify({
+        id: PAIRING.serial, t: 28 + (i % 5) / 10, h: 60 + (i % 7) / 10,
+        gas_ppm_est: 24 + (i % 3), gas_warning: 'HIGH',
+      })));
+      await jest.advanceTimersByTimeAsync(10_000);
+    }
+    expect(link.getSnapshot().lastSample).toMatchObject({ ammonia: 26, ammoniaWarning: 'HIGH' });
+    expect(ingest.mock.calls[0][1][0]).toMatchObject({
+      dht_status: 'valid', ammonia_ppm: 25, ammonia_valid_samples: 30, ammonia_status: 'valid',
+    });
+    await link.disconnect();
+  });
+
+  it('keeps a flat ammonia value while the raw sensor signal still moves', async () => {
+    const { fake, link, ingest } = setup();
+    await link.connect(PAIRING);
+    for (let i = 0; i < 30; i++) {
+      // Seen on the hardware: the 0–30 mapping sits at 30 while raw ADC is 239–241.
+      fake.message!(b64(JSON.stringify({
+        id: PAIRING.serial, t: 28 + (i % 5) / 10, h: 60 + (i % 7) / 10,
+        nh3: 30, nh3_est: true, nh3_raw: 239 + (i % 3),
+      })));
+      await jest.advanceTimersByTimeAsync(10_000);
+    }
+    expect(ingest.mock.calls[0][1][0]).toMatchObject({
+      ammonia_ppm: 30, ammonia_valid_samples: 30, ammonia_status: 'valid',
+    });
+    await link.disconnect();
+  });
+
+  it.each([null, 'd1'])(
+    'saves the node ammonia value with every record (node %s)',
+    async (deviceId) => {
+      const { fake, link, saveLocal, ingest } = setup();
+      await link.connect({ ...PAIRING, deviceId });
+      for (let i = 0; i < 30; i++) {
+        fake.message!(
+          b64(
+            JSON.stringify({
+              id: PAIRING.serial,
+              t: 28 + (i % 5) / 10,
+              h: 60 + (i % 7) / 10,
+              nh3: 90 + i / 10,
+              nh3_est: true,
+              nh3_raw: 196 + i,
+            }),
+          ),
+        );
+        await jest.advanceTimersByTimeAsync(10_000);
+      }
+      const latest = link.getSnapshot().lastSample;
+      expect(latest).toMatchObject({ ammonia: 92.9, ammoniaEstimated: true, ammoniaRawAdc: 225 });
+      expect(link.getSnapshot().recentSamples).toHaveLength(30);
+      const record = deviceId ? ingest.mock.calls[0][1][0] : saveLocal.mock.calls[0][1][0];
+      expect(record).toMatchObject({
+        dht_status: 'valid',
+        ammonia_ppm: 91.45,
+        ammonia_valid_samples: 30,
+        ammonia_status: 'valid',
+      });
+      await link.disconnect();
+    },
+  );
+
+  it('saves direct readings locally without sending cloud heartbeats or uploads', async () => {
+    const { fake, link, saveLocal, ingest, heartbeat } = setup();
+    await link.connect({ ...PAIRING, deviceId: null });
+    for (let i = 0; i < 30; i++) {
+      fake.message!(msg(i));
+      await jest.advanceTimersByTimeAsync(10_000);
+    }
+    expect(saveLocal).toHaveBeenCalledTimes(1);
+    expect(ingest).not.toHaveBeenCalled();
+    expect(heartbeat).not.toHaveBeenCalled();
+    expect(link.getSnapshot().localRecords).toHaveLength(1);
+    expect(link.getSnapshot().recentSamples).toHaveLength(30);
+  });
+
+  it('does not mix live data when switching between two unregistered sensors', async () => {
+    const { fake, link } = setup();
+    await link.connect({ ...PAIRING, deviceId: null });
+    fake.message!(msg(0));
+    await link.connect({ ...PAIRING, deviceId: null, peripheralId: 'CC:DD' });
+    expect(link.getSnapshot().lastSample).toBeNull();
+    expect(link.getSnapshot().recentSamples).toEqual([]);
+    expect(link.getSnapshot().windowCount).toBe(0);
   });
 
   it('scan lists nodes and stops after 15 s', async () => {
@@ -97,6 +223,32 @@ describe('BleLink', () => {
       ['BB', -70],
     ]);
     expect(fake.scanStops).toBe(1);
+  });
+
+  it('does not scan while the phone’s Bluetooth is off', async () => {
+    const scan = jest.fn(() => () => undefined);
+    const { fake, link } = setup({ scan });
+    fake.radio!('off');
+    await link.startScan();
+    expect(link.getSnapshot().state).toBe('bluetooth_off');
+    expect(scan).not.toHaveBeenCalled();
+  });
+
+  it('a scan error the user can fix (Location off) stops the scan and says why', async () => {
+    let fail: ((p: 'location_off') => void) | undefined;
+    let stops = 0;
+    const { link } = setup({
+      scan: (_onFound, onError) => {
+        fail = onError;
+        return () => {
+          stops++;
+        };
+      },
+    });
+    await link.startScan();
+    fail!('location_off');
+    expect(link.getSnapshot().state).toBe('location_off');
+    expect(stops).toBe(1);
   });
 
   it('permission refused sets permission_denied', async () => {
@@ -201,15 +353,43 @@ describe('BleLink', () => {
     expect(fake.connectCalls).toHaveLength(1);
   });
 
-  it('an upload error is shown, and cleared by the next good upload', async () => {
+  it('retries the same failed window without needing another sensor sample', async () => {
     const { fake, ingest, link } = setup();
     ingest.mockRejectedValueOnce(new Error('disk full'));
     await link.connect(PAIRING);
     fake.message!(msg(0));
-    await jest.advanceTimersByTimeAsync(5 * 60_000 + 10_000);
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
     expect(link.getSnapshot().uploadError).toBe('disk full');
-    fake.message!(msg(1));
-    await jest.advanceTimersByTimeAsync(5 * 60_000 + 10_000);
+    const failed = ingest.mock.calls[0];
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(ingest).toHaveBeenCalledTimes(2);
+    expect(ingest.mock.calls[1]).toEqual(failed);
+    expect(link.getSnapshot().uploadError).toBeNull();
+  });
+
+  it('retries a failed direct save to the original sensor after switching nodes', async () => {
+    const { fake, saveLocal, link } = setup();
+    saveLocal.mockRejectedValueOnce(new Error('disk full'));
+    const direct = { ...PAIRING, deviceId: null, ownerId: 'u1' };
+    await link.connect(direct);
+    fake.message!(msg(0));
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    await link.connect({ ...direct, peripheralId: 'CC:DD' });
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(saveLocal).toHaveBeenCalledTimes(2);
+    expect(saveLocal.mock.calls[1]).toEqual(saveLocal.mock.calls[0]);
+    expect(link.getSnapshot().localRecords).toEqual([]);
+  });
+
+  it('does not retry failed saves under another signed-in account', async () => {
+    const { fake, ingest, link } = setup();
+    ingest.mockRejectedValue(new Error('disk full'));
+    await link.connect(PAIRING);
+    fake.message!(msg(0));
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    await link.reset();
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(ingest).toHaveBeenCalledTimes(1);
     expect(link.getSnapshot().uploadError).toBeNull();
   });
 
@@ -254,6 +434,26 @@ describe('BleLink', () => {
     await Promise.all([first, second]);
     expect(fake.connectCalls).toHaveLength(1);
     expect(link.getSnapshot().state).toBe('connected');
+  });
+
+  it('a node assigned while a connect attempt is running still ends up connected', async () => {
+    let release: () => void = () => undefined;
+    const { fake, heartbeat, link } = setup();
+    const slow = fake.session.connect;
+    fake.session.connect = async (...a) => {
+      await new Promise<void>((r) => (release = r));
+      return slow(...a);
+    };
+    const first = link.connect({ ...PAIRING, deviceId: null });
+    await jest.advanceTimersByTimeAsync(0);
+    const second = link.connect({ ...PAIRING });
+    await jest.advanceTimersByTimeAsync(0);
+    release();
+    await jest.advanceTimersByTimeAsync(0);
+    release();
+    await Promise.all([first, second]);
+    expect(link.getSnapshot().state).toBe('connected');
+    expect(heartbeat).toHaveBeenCalledWith('d1');
   });
 
   it('messages after the user disconnects are ignored', async () => {

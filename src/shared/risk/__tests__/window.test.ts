@@ -49,6 +49,66 @@ describe('buildRecord', () => {
     expect(r.ammonia_status).toBe('valid');
   });
 
+  it('a steady room temperature is a real reading, not a frozen sensor', () => {
+    // Seen on the hardware: 34.1 °C for 13 samples in a row while humidity moved.
+    const r = buildRecord(
+      samples(() => ({ temperature: 34.1 })),
+      END,
+    );
+    expect(r.dht_status).toBe('valid');
+    expect(r.dht_valid_samples).toBe(30);
+    expect(r.temperature).toBe(34.1);
+  });
+
+  it('a DHT22 repeating both temperature and humidity is frozen', () => {
+    const r = buildRecord(
+      samples((i) => (i < 6 ? { temperature: 30, humidity: 70 } : {})),
+      END,
+    );
+    expect(r.dht_valid_samples).toBe(24);
+    const stuck = buildRecord(
+      samples(() => ({ temperature: 30, humidity: 70 })),
+      END,
+    );
+    expect(stuck.dht_status).toBe('invalid');
+    expect(stuck.temperature).toBeNull();
+  });
+
+  it('a flat 0 ppm (clean air, below detection) is not a frozen sensor', () => {
+    const r = buildRecord(
+      samples(() => ({ ammonia: 0 })),
+      END,
+    );
+    expect(r.ammonia_status).toBe('valid');
+    expect(r.ammonia_valid_samples).toBe(30);
+    expect(r.below_detection).toBe(true);
+  });
+
+  it('a flat ammonia value is not frozen while the raw ADC still moves', () => {
+    const r = buildRecord(
+      samples((i) => ({ ammonia: 30, ammoniaRawAdc: 239 + (i % 3) })),
+      END,
+    );
+    expect(r.ammonia_status).toBe('valid');
+    expect(r.ammonia_ppm).toBe(30);
+  });
+
+  it('a flat ammonia value with a stuck raw ADC is frozen', () => {
+    const r = buildRecord(
+      samples(() => ({ ammonia: 30, ammoniaRawAdc: 240 })),
+      END,
+    );
+    expect(r.ammonia_status).toBe('invalid');
+  });
+
+  it('a flat ammonia value above detection is still a frozen sensor', () => {
+    const r = buildRecord(
+      samples(() => ({ ammonia: 20 })),
+      END,
+    );
+    expect(r.ammonia_status).toBe('invalid');
+  });
+
   it('marks ammonia below 5 ppm as below detection', () => {
     const r = buildRecord(
       samples((i) => ({ ammonia: 3 + (i % 3) / 10 })),

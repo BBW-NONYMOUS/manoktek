@@ -1,6 +1,7 @@
 import type { RawSample } from '@/shared/risk';
 
 import { WindowCollector } from '../collector';
+import { parseSample } from '../payload';
 
 const T0 = Date.parse('2026-10-10T06:00:00Z');
 const S = 1000;
@@ -19,6 +20,29 @@ function fillWindow(c: WindowCollector, start = T0) {
 }
 
 describe('WindowCollector', () => {
+  it('keeps uncalibrated firmware ammonia unavailable through Bluetooth and saved analytics', () => {
+    const c = new WindowCollector();
+    for (let i = 0; i < 30; i++) {
+      const parsed = parseSample(
+        btoa(JSON.stringify({ id: 'MANOKTEK-ESP32-001', t: 28 + (i % 5) / 10, h: 60 + (i % 7) / 10, nh3: null })),
+        'base64',
+      );
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) throw new Error('Firmware sample rejected');
+      expect(parsed.sample.ammonia).toBeNaN();
+      c.add(parsed.sample, T0 + 5 * S + i * 10 * S);
+    }
+    expect(c.flush(T0 + 5 * MIN)).toEqual([
+      expect.objectContaining({
+        dht_status: 'valid',
+        ammonia_ppm: null,
+        ammonia_status: 'invalid',
+        ammonia_valid_samples: 0,
+        below_detection: false,
+      }),
+    ]);
+  });
+
   it('closes a window when a sample of the next window arrives', () => {
     const c = new WindowCollector();
     expect(fillWindow(c)).toEqual([]);
@@ -74,12 +98,21 @@ describe('WindowCollector', () => {
 
   it('keeps at most 30 samples per window, so valid_samples never exceeds 30', () => {
     const c = new WindowCollector();
-    for (let i = 0; i < 40; i++) c.add(sample(i), T0 + i * 7 * S);
+    for (let i = 0; i < 300; i++) c.add(sample(i), T0 + i * S);
     expect(c.count).toBe(30);
-    expect(c.dropped).toBe(10);
+    expect(c.dropped).toBe(270);
     const [r] = c.flush(T0 + 5 * MIN);
     expect(r.dht_valid_samples).toBe(30);
     expect(r.ammonia_valid_samples).toBeLessThanOrEqual(30);
+  });
+
+  it('does not turn a short burst of live notifications into a complete history window', () => {
+    const c = new WindowCollector();
+    for (let i = 0; i < 30; i++) c.add(sample(i), T0 + i * S);
+    expect(c.count).toBe(3);
+    const [record] = c.flush(T0 + 5 * MIN);
+    expect(record.dht_status).toBe('incomplete');
+    expect(record.ammonia_status).toBe('incomplete');
   });
 
   it('starts empty', () => {

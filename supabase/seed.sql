@@ -10,6 +10,6 @@ insert into public.thresholds (parameter, risk_level, min_value, max_value) valu
   ('humidity',    'low',      50,    70),
   ('humidity',    'moderate', 70,    80),
   ('humidity',    'high',     80,    null),
-  ('ammonia',     'low',      null,  15),
-  ('ammonia',     'moderate', 15,    24.99),
-  ('ammonia',     'high',     24.99, null);
+  ('ammonia',     'low',      null,  5),
+  ('ammonia',     'moderate', 5,     15),
+  ('ammonia',     'high',     15,    null);

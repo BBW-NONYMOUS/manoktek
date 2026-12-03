@@ -101,6 +101,7 @@ const fil: Translations = {
     },
   },
   dashboard: {
+    stale: 'hindi bago',
     question: 'Maayos ba ang aking manukan?',
     whatToDo: 'Ano ang gagawin',
     sections: 'Mga bahagi ng sensor',
@@ -366,12 +367,24 @@ const fil: Translations = {
       'Wala o luma na ang Google Play services sa teleponong ito. I-update ito mula sa Play Store, o mag-login gamit ang email at password.',
     googleConfig:
       'Hindi pa naka-set up ang Google sign-in para sa bersyong ito ng app. Mag-login muna gamit ang email at password.',
+    googleServerSetup:
+      'Hindi pa tapos ang pag-set up ng Google sign-in sa server (kulang ang Google client secret sa Supabase). Mag-login muna gamit ang email at password.',
     googleFailed: 'Hindi gumana ang Google sign-in. Tingnan ang inyong internet at subukan muli.',
     noAccount: 'Wala pang account?',
     signUp: 'Mag-sign up',
+    unconfirmed:
+      'Hindi pa nakumpirma ang inyong email. Ilagay ang code mula sa confirmation email para matapos.',
+    confirmEmail: 'Kumpirmahin ang email gamit ang code',
   },
   signup: {
-    confirmEmail: 'Tingnan ang inyong email at i-tap ang confirmation link para matapos ang paggawa ng account.',
+    verify: {
+      title: 'Kumpirmahin ang inyong email',
+      intro:
+        'Nagpadala kami ng confirmation email. Ilagay dito ang code mula sa email na iyon. Gumagana ito kahit sa computer ninyo binuksan ang email.',
+      submit: 'Kumpirmahin ang email',
+      resend: 'Ipadala muli ang email',
+      resent: 'Nagpadala kami ng bagong email. Tingnan ang inyong inbox at spam folder.',
+    },
     verificationFailed:
       'Kulang o expired na ang confirmation link na ito. Kung nakumpirma na ninyo ang inyong email, mag-login gamit ang email at password.',
     title: 'Gumawa ng Account',
@@ -402,6 +415,12 @@ const fil: Translations = {
     returnBack: 'Bumalik',
   },
   ble: {
+    registerNode: 'I-register ang ESP32 na ito at i-save sa database',
+    registerInfo:
+      'Idaragdag ang ESP32 na ito bilang sensor node (serial %{serial}) para ma-upload sa database ang 5-minutong records at makita sa Dashboard at Analytics.',
+    askAdmin:
+      'Para ma-save sa database ang readings, hilingin sa administrator na i-register ang serial %{serial} (Admin tools > Houses & sensors) at i-assign ito sa inyo.',
+    houseFull: 'May apat nang sensor node ang %{house}. I-register ang ESP32 na ito sa Admin tools > Houses & sensors.',
     title: 'Bluetooth sensor',
     scan: 'Maghanap ng sensor',
     scanning: 'Naghahanap ng ManokTek sensor…',

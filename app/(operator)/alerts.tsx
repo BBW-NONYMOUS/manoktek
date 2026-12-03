@@ -6,7 +6,8 @@ import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
 import { Button, EmptyState, ListSkeleton, SegmentedControl, Text } from '@/components';
 import { ApiError } from '@/data';
 import { AlertRow } from '@/features/alerts/AlertRow';
-import { useAcknowledge, useAlertPages } from '@/features/alerts/hooks';
+import { useAcknowledge, useAlertPages, useLocalAlerts } from '@/features/alerts/hooks';
+import { mergeAlerts } from '@/features/alerts/local-alerts';
 import { groupByDay, matchesFilter, type AlertFilter, type AlertListItem } from '@/features/alerts/model';
 import { useNow } from '@/hooks/useNow';
 import { useT } from '@/i18n';
@@ -21,15 +22,16 @@ export default function AlertsScreen() {
   const now = useNow(60_000);
   const [filter, setFilter] = useState<AlertFilter>('all');
   const pages = useAlertPages();
+  const local = useLocalAlerts();
   const ack = useAcknowledge();
 
   const items = useMemo(() => {
-    const all = pages.data?.pages.flat() ?? [];
+    const all = mergeAlerts(pages.data?.pages.flat() ?? [], local);
     return groupByDay(
       all.filter((a) => matchesFilter(a, filter)),
       now,
     );
-  }, [pages.data, filter, now]);
+  }, [pages.data, local, filter, now]);
 
   const stickyHeaderIndices = useMemo(() => items.flatMap((it, i) => (it.kind === 'header' ? [i] : [])), [items]);
 
@@ -49,7 +51,7 @@ export default function AlertsScreen() {
     </View>
   );
 
-  if (pages.isPending) {
+  if (pages.isPending && local.length === 0) {
     return (
       <View style={styles.fill}>
         {header}

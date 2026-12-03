@@ -14,6 +14,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { WindowCollector } from '../../src/features/ble/collector';
+import { parseSample } from '../../src/features/ble/payload';
+import { sensorSample } from '../../src/features/ble/samples';
 
 const ROOT = join(__dirname, '..', '..', 'supabase');
 
@@ -294,9 +297,9 @@ describe('conflict detection versions', () => {
 
 describe('replace_thresholds with a version check', () => {
   const bands = JSON.stringify([
-    { risk_level: 'low', min_value: null, max_value: 15 },
-    { risk_level: 'moderate', min_value: 15, max_value: 25 },
-    { risk_level: 'high', min_value: 25, max_value: null },
+    { risk_level: 'low', min_value: null, max_value: 5 },
+    { risk_level: 'moderate', min_value: 5, max_value: 15 },
+    { risk_level: 'high', min_value: 15, max_value: null },
   ]);
   const version = async () =>
     (await one<{ v: string }>(`select max(updated_at)::text as v from thresholds where parameter = 'ammonia'`)).v;
@@ -437,6 +440,50 @@ describe('profile photos', () => {
 });
 
 describe('Bluetooth readings (ingest_ble_readings)', () => {
+  it('stores the provided sketch payload after parsing and collecting a complete window', async () => {
+    const end = Math.floor((Date.now() - 120 * 60_000) / 300_000) * 300_000;
+    const collector = new WindowCollector();
+    for (let i = 0; i < 30; i++) {
+      const parsed = parseSample(
+        btoa(
+          JSON.stringify({
+            id: 'MANOKTEK-ESP32-001',
+            t: 28 + (i % 5) / 10,
+            h: 65 + (i % 7) / 10,
+            gas_ppm_est: 30,
+            gas_warning: 'HIGH',
+            nh3_raw: 239 + (i % 3),
+          }),
+        ),
+        'base64',
+      );
+      assert.ok(parsed.ok);
+      assert.equal(parsed.sample.ammoniaEstimated, true);
+      collector.add(parsed.sample, end - 300_000 + i * 10_000);
+    }
+    const records = collector.flush(end);
+    assert.equal(records.length, 1);
+    assert.equal(records[0].ammonia_status, 'valid');
+    const [{ n }] = await as<{ n: number }>(operator, 'select public.ingest_ble_readings($1, $2::jsonb) as n', [
+      device,
+      JSON.stringify(records),
+    ]);
+    assert.equal(n, 2);
+    const stored = await one<{ temperature: string; ammonia: string; samples: number }>(
+      `
+      select d.temperature::text, a.ammonia_ppm::text as ammonia, a.valid_samples as samples
+      from dht22_readings d join ammonia_readings a using (device_id, recorded_at)
+      where d.device_id = $1 and d.recorded_at = $2`,
+      [device, records[0].recorded_at],
+    );
+    assert.deepEqual(stored, { temperature: '28.20', ammonia: '30.00', samples: 30 });
+    const [retry] = await as<{ n: number }>(operator, 'select public.ingest_ble_readings($1, $2::jsonb) as n', [
+      device,
+      JSON.stringify(records),
+    ]);
+    assert.equal(retry.n, 0);
+  });
+
   const record = (recordedAt: Date, over: Record<string, unknown> = {}) => ({
     recorded_at: recordedAt.toISOString(),
     temperature: 28.4,
@@ -581,6 +628,206 @@ describe('Bluetooth readings (ingest_ble_readings)', () => {
         [house],
       ),
       '23505',
+    );
+  });
+});
+
+describe('health alerts from Bluetooth readings', () => {
+  const at = (minutesAgo: number) =>
+    new Date(Math.floor((Date.now() - minutesAgo * 60_000) / 300_000) * 300_000).toISOString();
+  const record = (minutesAgo: number, over: Record<string, unknown> = {}) => ({
+    recorded_at: at(minutesAgo),
+    temperature: 30,
+    humidity: 60,
+    dht_status: 'valid',
+    dht_valid_samples: 30,
+    ammonia_ppm: 3,
+    below_detection: false,
+    ammonia_status: 'valid',
+    ammonia_valid_samples: 30,
+    ...over,
+  });
+  let n = 0;
+  /** A fresh rear-section node (its own house) assigned to the operator. */
+  const newNode = async () => {
+    n += 1;
+    const h = await one<{ id: string }>(
+      `insert into poultry_houses (name, classification, length_m, width_m) values ($1, 'small', 10, 5) returning id`,
+      [`Alert house ${n}`],
+    );
+    return (
+      await one<{ id: string }>(
+        `insert into devices (device_name, house_id, assigned_user_id, node_location) values ($1, $2, $3, 'rear') returning id`,
+        [`alert-node-${n}`, h.id, operator],
+      )
+    ).id;
+  };
+  const ingest = (node: string, records: unknown[]) =>
+    as(operator, 'select public.ingest_ble_readings($1, $2::jsonb)', [node, JSON.stringify(records)]);
+  const alertsFor = (node: string) =>
+    db
+      .query<{
+        parameter: string;
+        risk_level: string;
+        observed_value: string;
+        message: string;
+        user_id: string;
+        dht_reading_id: number | null;
+        status: string;
+      }>(
+        `select parameter::text, risk_level::text, observed_value::text, message, user_id, dht_reading_id, status::text
+           from alerts where device_id = $1 and alert_type = 'health' order by id`,
+        [node],
+      )
+      .then((r) => r.rows);
+
+  it('one bad record is not enough; the second in a row raises one High alert for the farmer', async () => {
+    const node = await newNode();
+    await ingest(node, [record(10, { temperature: 36.2 })]);
+    assert.equal((await alertsFor(node)).length, 0);
+
+    await ingest(node, [record(5, { temperature: 36.4 })]);
+    const alerts = await alertsFor(node);
+    assert.equal(alerts.length, 1);
+    assert.equal(alerts[0].parameter, 'temperature');
+    assert.equal(alerts[0].risk_level, 'high');
+    assert.equal(alerts[0].observed_value, '36.40');
+    assert.equal(alerts[0].message, 'HIGH — Too hot in Rear section (36.4 °C).');
+    assert.equal(alerts[0].user_id, operator);
+    assert.equal(alerts[0].status, 'unread');
+    assert.ok(alerts[0].dht_reading_id, 'linked to the validated record');
+  });
+
+  it('a condition that continues does not alert again, and replays insert nothing', async () => {
+    const node = await newNode();
+    await ingest(node, [record(10, { temperature: 36 }), record(5, { temperature: 36.5 })]);
+    await ingest(node, [record(0, { temperature: 37 })]);
+    await ingest(node, [record(0, { temperature: 37 })]);
+    assert.equal((await alertsFor(node)).length, 1);
+  });
+
+  it('Moderate rising to High alerts again; falling back to Moderate does not', async () => {
+    const node = await newNode();
+    await ingest(node, [record(10, { humidity: 75 }), record(5, { humidity: 76 })]);
+    await ingest(node, [record(0, { humidity: 85 })]);
+    assert.deepEqual(
+      (await alertsFor(node)).map((a) => `${a.parameter}:${a.risk_level}`),
+      ['humidity:moderate', 'humidity:high'],
+    );
+  });
+
+  it('a High alert is not followed by a Moderate one in the same episode', async () => {
+    const node = await newNode();
+    await ingest(node, [record(10, { ammonia_ppm: 30 }), record(5, { ammonia_ppm: 31 })]);
+    await ingest(node, [record(0, { ammonia_ppm: 10 })]);
+    assert.deepEqual(
+      (await alertsFor(node)).map((a) => `${a.parameter}:${a.risk_level}`),
+      ['ammonia:high'],
+    );
+  });
+
+  it('a safe record ends the episode, so the next problem alerts again', async () => {
+    const node = await newNode();
+    await db.query(`update alert_settings set standard_confirm_records = 1 where id = 1`);
+    try {
+      await ingest(node, [record(10, { temperature: 24 })]);
+      await ingest(node, [record(5, { temperature: 30 })]);
+      await ingest(node, [record(0, { temperature: 24.5 })]);
+    } finally {
+      await db.query(`update alert_settings set standard_confirm_records = 2 where id = 1`);
+    }
+    const alerts = await alertsFor(node);
+    assert.deepEqual(
+      alerts.map((a) => a.risk_level),
+      ['high', 'high'],
+    );
+    assert.equal(alerts[0].message, 'HIGH — Too cold in Rear section (24 °C).');
+  });
+
+  it('an old backlog uploaded later raises no alert', async () => {
+    const node = await newNode();
+    await ingest(node, [
+      record(60, { temperature: 37 }),
+      record(55, { temperature: 37 }),
+      record(50, { temperature: 37 }),
+    ]);
+    assert.equal((await alertsFor(node)).length, 0);
+  });
+
+  it('invalid or safe readings raise nothing', async () => {
+    const node = await newNode();
+    await ingest(node, [
+      record(10, { dht_status: 'invalid', dht_valid_samples: 0 }),
+      record(5, { dht_status: 'invalid', dht_valid_samples: 0 }),
+      record(0, { ammonia_ppm: 3, below_detection: true }),
+    ]);
+    assert.equal((await alertsFor(node)).length, 0);
+  });
+
+  it('app users cannot raise alerts directly', async () => {
+    const node = await newNode();
+    await rejectsWith(as(operator, 'select public.raise_ble_alerts($1)', [node]), '42501');
+  });
+});
+
+describe('live sensor samples', () => {
+  const packet = JSON.stringify({ id: 'MANOKTEK-ESP32-001', t: 29.2, h: 64.1,
+    nh3: 15, nh3_est: true, nh3_raw: 105, ldr: 2048, io: 15, gas_warning: 'HIGH' });
+  const at = new Date(Date.now() - 10_000).toISOString();
+  const ingest = (user: string, samples: unknown) => as<{ n: number }>(user,
+    'select public.ingest_ble_samples($1, $2::jsonb) as n', [device, JSON.stringify(samples)]);
+
+  it('stores every field from a live firmware packet without waiting five minutes', async () => {
+    const parsed = parseSample(packet, 'text');
+    assert.ok(parsed.ok);
+    const sample = sensorSample(parsed.sample, Date.parse(at));
+    assert.equal((await ingest(operator, [sample]))[0].n, 1);
+    const [stored] = await as(operator,
+      'select temperature::float8 as temperature, humidity::float8 as humidity, ammonia_ppm::float8 as ammonia_ppm, light_raw_adc, is_dark, fan_on, bulb_on, fan_manual, bulb_manual, ammonia_estimated, ammonia_raw_adc, ammonia_warning from sensor_samples where device_id = $1 and recorded_at = $2',
+      [device, at]);
+    assert.deepEqual(stored, { temperature: 29.2, humidity: 64.1, ammonia_ppm: 15, light_raw_adc: 2048, is_dark: true, fan_on: true,
+      bulb_on: true, fan_manual: true, bulb_manual: false, ammonia_estimated: true, ammonia_raw_adc: 105, ammonia_warning: 'HIGH' });
+    assert.equal((await ingest(operator, [sample]))[0].n, 0);
+  });
+
+  it('restricts uploads and reads to the assigned operator or admin', async () => {
+    await rejectsWith(ingest(stranger, [{ recorded_at: at }]), '42501');
+    assert.deepEqual(await as(stranger, 'select * from sensor_samples'), []);
+    assert.ok((await as(admin, 'select * from sensor_samples')).length > 0);
+    await rejectsWith(as(operator,
+      'insert into sensor_samples (device_id, recorded_at) values ($1, now())', [device]), '42501');
+  });
+
+  it('rejects malformed, oversized, future and out-of-range batches atomically', async () => {
+    await rejectsWith(ingest(operator, {}), '22023');
+    await rejectsWith(ingest(operator, []), '22023');
+    await rejectsWith(ingest(operator, Array(289).fill({ recorded_at: at })), '22023');
+    await rejectsWith(ingest(operator, [{ recorded_at: new Date(Date.now() + 600_000).toISOString() }]), '22023');
+    await rejectsWith(ingest(operator, [{ light_raw_adc: 20 }]), '22023');
+    const time = new Date(Date.parse(at) - 30_000).toISOString();
+    await rejectsWith(ingest(operator, [{ recorded_at: time, light_raw_adc: -1 }]), '23514');
+    assert.equal((await as(operator, 'select * from sensor_samples where recorded_at = $1', [time])).length, 0);
+  });
+
+  it('older firmware leaves unsupported light and relay fields null', async () => {
+    const parsed = parseSample('{"t":28,"h":60,"gas_ppm_est":10}', 'text');
+    assert.ok(parsed.ok);
+    const sample = sensorSample(parsed.sample, Date.parse(at) - 60_000);
+    await ingest(operator, [sample]);
+    const [row] = await as(operator, 'select light_raw_adc, fan_on from sensor_samples where recorded_at = $1', [sample.recorded_at]);
+    assert.deepEqual(row, { light_raw_adc: null, fan_on: null });
+  });
+});
+
+describe('confirmed ammonia ranges', () => {
+  it('classifies exact cutoffs and nearby readings consistently with the app', async () => {
+    const { rows } = await db.query<{ ppm: string; level: string }>(`
+      select ppm::text, public.classify_value('ammonia', ppm) as level
+      from unnest(array[0, 4.99, 5, 14.99, 15, 28]::numeric[]) as ppm
+    `);
+    assert.deepEqual(
+      rows.map((r) => r.level),
+      ['low', 'low', 'moderate', 'moderate', 'high', 'high'],
     );
   });
 });

@@ -64,7 +64,7 @@ const useStyles = makeStyles((t) =>
       gap: t.spacing.lg,
       paddingVertical: t.spacing.xl,
       paddingHorizontal: t.spacing.xl,
-      borderRadius: t.radius.pill,
+      borderRadius: t.radius.xl, // Figma alert cards: rounded rectangle, not a pill
       minHeight: 150,
     },
     textCol: { flex: 1, gap: t.spacing.xs },

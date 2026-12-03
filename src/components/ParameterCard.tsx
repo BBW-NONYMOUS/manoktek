@@ -7,7 +7,7 @@ import { issueKey } from '@/shared/risk';
 import { elevation, makeStyles, useTheme } from '@/theme';
 
 import { Icon } from './Icon';
-import { PARAM_ICON, RISK_ICON } from './icons';
+import { PARAM_ICON } from './icons';
 import { Text } from './Text';
 
 interface ParameterCardProps {
@@ -23,8 +23,8 @@ interface ParameterCardProps {
 
 /**
  * Figma dashboard reading card: icon disc · big value │ "Temperature Target:
- * 22°C – 26°C". The icon disc takes the risk color, and a plain-language
- * status line with a risk icon appears under the card (never color alone).
+ * 22°C – 26°C". The icon disc takes the risk color; the status and update
+ * time are read out by screen readers (the Risk card shows the risk in words).
  */
 export function ParameterCard({
   parameter,
@@ -39,14 +39,15 @@ export function ParameterCard({
   const t = useT();
   const styles = useStyles();
   const { colors } = useTheme();
-  const key = level ?? 'unknown';
+  const hasReading = value !== null && Number.isFinite(value);
+  const key = hasReading ? level ?? 'unknown' : 'unknown';
   const c = colors.risk[key];
   const number = formatNumber(parameter, value, belowDetection);
   const isBelow = number === t('dashboard.belowDetection');
-  const showUnit = value !== null && !isBelow;
-  const status = direction ? t(issueKey(parameter, direction)) : t('dashboard.noReading');
+  const showUnit = hasReading && !isBelow;
+  const status = hasReading && direction ? t(issueKey(parameter, direction)) : t('dashboard.noReading');
   const unitText = t(`param.unit.${parameter}`);
-  const alarming = level === 'moderate' || level === 'high';
+  const colored = key !== 'unknown';
 
   return (
     <View
@@ -58,12 +59,12 @@ export function ParameterCard({
         status,
         t(`risk.badge.${key}`),
         t('dashboard.safeRange', { range: safeRange }),
-        updatedText,
+        stale ? `${updatedText} (${t('dashboard.stale')})` : updatedText,
       ].join('. ')}
     >
       <View style={styles.card}>
-        <View style={[styles.disc, alarming ? { backgroundColor: c.solid } : null]}>
-          <Icon name={PARAM_ICON[parameter]} size={30} color={alarming ? c.onSolid : colors.text} />
+        <View style={[styles.disc, colored ? { backgroundColor: c.solid } : null]}>
+          <Icon name={PARAM_ICON[parameter]} size={30} color={colored ? c.onSolid : colors.text} />
         </View>
         <View style={styles.valueCol}>
           <View style={styles.valueRow}>
@@ -82,15 +83,6 @@ export function ParameterCard({
             {safeRange}
           </Text>
         </View>
-      </View>
-      <View style={styles.statusRow}>
-        <Icon name={RISK_ICON[key]} size={18} color={c.fg} />
-        <Text variant="label" color={level && level !== 'low' ? c.fg : 'text'} style={styles.statusText}>
-          {status}
-        </Text>
-        <Text variant="caption" color={stale ? colors.risk.moderate.fg : 'textMuted'}>
-          {updatedText}
-        </Text>
       </View>
     </View>
   );
@@ -124,14 +116,6 @@ const useStyles = makeStyles((t) =>
     valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
     divider: { width: 1, alignSelf: 'stretch', marginVertical: t.spacing.xs, backgroundColor: t.colors.text },
     targetCol: { flex: 1.45, gap: 0 },
-    statusRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      columnGap: t.spacing.xs,
-      paddingHorizontal: t.spacing.xl,
-    },
-    statusText: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
     flex: { flex: 1 },
   }),
 );

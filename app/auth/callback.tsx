@@ -10,6 +10,12 @@ export default function VerificationCallback() {
     <SheetLayout>
       <Banner tone="warning" icon="alert-circle-outline" message={t('signup.verificationFailed')} />
       <Button label={t('signup.logIn')} onPress={() => router.replace('/login')} />
+      <Button
+        label={t('login.confirmEmail')}
+        variant="secondary"
+        icon="email-check-outline"
+        onPress={() => router.replace('/verify-email')}
+      />
     </SheetLayout>
   );
 }

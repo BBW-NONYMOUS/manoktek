@@ -5,11 +5,21 @@ import { Button, Card, EmptyState, Icon, ListSkeleton, RiskBadge, RISK_ICON, Scr
 import { ApiError } from '@/data';
 import { alertTitle } from '@/features/alerts/AlertRow';
 import { useAcknowledge, useAlert } from '@/features/alerts/hooks';
-import { useThresholds } from '@/features/dashboard/hooks';
+import { isDirectDevice } from '@/features/alerts/local-alerts';
+import {
+  adviceForEvent,
+  eventKey,
+  observeNodes,
+  observeSample,
+  type LiveObservation,
+} from '@/features/alerts/risk-events';
+import { useBle } from '@/features/ble/useBle';
+import { useNodeStatuses, useThresholds } from '@/features/dashboard/hooks';
 import { sectionName } from '@/features/dashboard/labels';
+import { useNow } from '@/hooks/useNow';
 import { useT } from '@/i18n';
-import { formatDateTime, formatValue } from '@/lib/format';
-import { actionKey, bandsFor, classifyValue } from '@/shared/risk';
+import { formatDateTime, formatLimit, formatSafeRange, formatValue } from '@/lib/format';
+import { DEFAULT_THRESHOLDS } from '@/shared/risk';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Deep-link target for push notifications: manoktek://alert/<id> */
@@ -21,7 +31,10 @@ export default function AlertDetailScreen() {
   const id = Number(params.id);
   const alert = useAlert(id);
   const thresholds = useThresholds();
+  const nodes = useNodeStatuses();
+  const now = useNow(30_000);
   const ack = useAcknowledge();
+  const ble = useBle();
 
   if (alert.isPending) {
     return (
@@ -49,12 +62,49 @@ export default function AlertDetailScreen() {
   const c = colors.risk[a.risk_level];
 
   // What to do: health alerts get parameter-specific advice; conflicts get the conflict advice.
-  let action: string | null = null;
-  if (a.alert_type === 'conflict') action = t('action.conflict');
-  else if (a.alert_type === 'health' && a.parameter && a.observed_value !== null && thresholds.data) {
-    const { direction } = classifyValue(a.observed_value, bandsFor(a.parameter, thresholds.data));
-    action = t(actionKey(a.parameter, direction === 'ok' ? 'high' : direction, a.risk_level));
+  const bands = thresholds.data ?? [];
+  const advice = adviceForEvent(
+    { alertType: a.alert_type, parameter: a.parameter, level: a.risk_level, direction: null, value: a.observed_value },
+    bands,
+  );
+  const action =
+    advice.actionKey && (a.alert_type !== 'health' || a.observed_value !== null) ? t(advice.actionKey) : null;
+  const p = a.parameter;
+  // Has it returned to normal? The node's latest fresh reading for this parameter.
+  const key = eventKey(a.device_id, a.alert_type, p);
+  let live: LiveObservation | undefined;
+  if (p && isDirectDevice(a.device_id)) {
+    // A sensor connected directly over Bluetooth: its latest live sample.
+    const connected =
+      ble.state === 'connected' &&
+      ble.pairing?.deviceId === null &&
+      `direct:${ble.pairing.peripheralId}` === a.device_id &&
+      ble.lastSample &&
+      ble.lastSampleAt !== null;
+    live = connected
+      ? observeSample(
+          {},
+          ble.lastSample!,
+          new Date(ble.lastSampleAt!).toISOString(),
+          bands.length ? bands : DEFAULT_THRESHOLDS,
+          {
+            deviceId: a.device_id,
+            label: null,
+            confirm: 1,
+          },
+        ).observations.find((o) => o.parameter === p)
+      : undefined;
+  } else if (p && nodes.data) {
+    live = observeNodes(nodes.data, bands, now).find((o) => o.key === key);
   }
+  const nowText = !live
+    ? t('alertPopup.nowUnknown')
+    : live.level === 'low'
+      ? t('alertPopup.nowNormal', { value: formatValue(live.parameter, live.value, live.belowDetection) })
+      : t('alertPopup.nowLevel', {
+          level: t(`risk.level.${live.level}`),
+          value: formatValue(live.parameter, live.value, live.belowDetection),
+        });
 
   return (
     <Screen>
@@ -79,12 +129,23 @@ export default function AlertDetailScreen() {
 
       <Card style={styles.gap}>
         <Text variant="bodyStrong">{a.message}</Text>
-        <InfoRow label={t('alerts.section')} value={sectionName(a.node_location)} />
+        {a.node_location ? <InfoRow label={t('alerts.section')} value={sectionName(a.node_location)} /> : null}
         <InfoRow label={t('alerts.house')} value={a.house_name ?? t('common.dash')} />
         <InfoRow label={t('alerts.time')} value={formatDateTime(a.created_at)} />
-        {a.parameter && a.observed_value !== null ? (
-          <InfoRow label={t('alerts.measured')} value={formatValue(a.parameter, a.observed_value)} />
+        {p && a.observed_value !== null ? (
+          <InfoRow label={t('alerts.measured')} value={formatValue(p, a.observed_value)} />
         ) : null}
+        {p && advice.limit ? (
+          <InfoRow
+            label={t('alertPopup.limit')}
+            value={t(advice.limit.side === 'above' ? 'alertPopup.limitAbove' : 'alertPopup.limitBelow', {
+              value: formatLimit(p, advice.limit.value),
+              level: t(`risk.level.${a.risk_level}`),
+            })}
+          />
+        ) : null}
+        {p && bands.length ? <InfoRow label={t('alertPopup.safeRange')} value={formatSafeRange(p, bands)} /> : null}
+        {p ? <InfoRow label={t('alertPopup.now')} value={nowText} /> : null}
       </Card>
 
       {action ? (

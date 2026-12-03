@@ -6,6 +6,8 @@
  * (the generated file is a drop-in replacement for this one).
  */
 
+import type { SensorSample } from '@/features/ble/samples';
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 type Enums = {
@@ -284,6 +286,8 @@ export type Database = {
       >;
       dht22_readings: Table<Dht22Row, 'device_id' | 'validation_status' | 'recorded_at', [DeviceFk]>;
       ammonia_readings: Table<AmmoniaRow, 'device_id' | 'validation_status' | 'recorded_at', [DeviceFk]>;
+      sensor_samples: Table<SensorSample & { id: number; device_id: string; received_at: string },
+        'device_id' | 'recorded_at', [DeviceFk]>;
       thresholds: Table<ThresholdRow, 'parameter' | 'risk_level'>;
       alerts: Table<
         AlertRow,
@@ -325,6 +329,7 @@ export type Database = {
       rotate_device_key: { Args: { p_device_id: string }; Returns: string };
       set_my_avatar: { Args: { p_path: string | null }; Returns: ProfileRow };
       ingest_ble_readings: { Args: { p_device_id: string; p_records: Json }; Returns: number };
+      ingest_ble_samples: { Args: { p_device_id: string; p_samples: Json }; Returns: number };
       ble_heartbeat: { Args: { p_device_id: string }; Returns: undefined };
       register_push_token: { Args: { p_token: string; p_platform: string; p_muted?: boolean }; Returns: undefined };
       classify_value: {

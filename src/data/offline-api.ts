@@ -169,6 +169,8 @@ export const offlineApi: ManokApi = {
   signIn: (email, password) => remote.signIn(email, password),
   signInWithGoogle: (idToken) => remote.signInWithGoogle(idToken),
   signUp: (input) => remote.signUp(input),
+  verifySignupCode: (email, code) => remote.verifySignupCode(email, code),
+  resendSignupConfirmation: (email) => remote.resendSignupConfirmation(email),
   async signOut() {
     await syncEngine.stop().catch(() => undefined);
     await remote.signOut();
@@ -365,6 +367,20 @@ export const offlineApi: ManokApi = {
     });
     await syncEngine.refreshStatus();
     if (isOnline() && syncEngine.currentUser) await syncEngine.sync();
+  },
+
+  ingestBleSamples: async (deviceId, samples) => {
+    const local = await db();
+    await enqueue(local, {
+      clientId: uuid.v4(),
+      kind: 'ble_samples',
+      entity: `samples:${deviceId}`,
+      payload: { deviceId, samples },
+      base: null,
+      queuedAt: new Date().toISOString(),
+    });
+    await syncEngine.refreshStatus();
+    if (isOnline() && syncEngine.currentUser) void syncEngine.upload().catch(() => undefined);
   },
 
   // A heartbeat only means something now; never queued.

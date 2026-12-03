@@ -155,6 +155,14 @@ export async function send(row: OutboxRow): Promise<SendResult> {
       if (error.code === 'MTEXP') return { kind: 'failed', error: error.message, code: 'expired' };
       return refuse(error, status, row.kind);
     }
+    case 'ble_samples': {
+      const p = row.payload as OpPayloads['ble_samples'];
+      const { data, error, status } = await db.rpc('ingest_ble_samples', {
+        p_device_id: p.deviceId,
+        p_samples: p.samples,
+      });
+      return error ? refuse(error, status, row.kind) : { kind: 'ok', value: data };
+    }
     case 'ble_readings': {
       const p = row.payload as OpPayloads['ble_readings'];
       const { data, error, status } = await db.rpc('ingest_ble_readings', {

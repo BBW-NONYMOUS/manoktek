@@ -17,7 +17,7 @@ describe('threshold draft', () => {
 
   it('maps validation issues back to the draft row even when rows are out of order', () => {
     const d = toDraft(DEFAULT_THRESHOLDS, 'ammonia').reverse(); // High, Moderate, Low
-    d[1] = { ...d[1], min: '16' }; // Moderate now starts at 16 → gap after Low (15)
+    d[1] = { ...d[1], min: '6' }; // Moderate now starts at 16 → gap after Low (15)
     const { issues } = checkDraft('ammonia', d);
     expect(issues.some((i) => i.index === 1 && /Gap/.test(i.message))).toBe(true);
   });

@@ -37,6 +37,10 @@ enable_signup = true
 enable_signup = true
 enable_confirmations = false
 
+[auth.email.template.confirmation]
+subject = "Your ManokTek verification code"
+content_path = "./supabase/templates/confirmation.html"
+
 # ESP32 nodes authenticate with their own device key, not a user JWT.
 [functions.device-api]
 verify_jwt = false

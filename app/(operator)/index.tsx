@@ -1,52 +1,53 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import {
   Avatar,
   Banner,
   Button,
-  Card,
   DashboardSkeleton,
   EmptyState,
-  Icon,
   NodeSelector,
   ParameterCard,
-  PARAM_ICON,
-  RISK_ICON,
   SheetLayout,
-  StatusChip,
-  Text,
 } from '@/components';
 import { NOTIFICATIONS_SHEET_HEIGHT, NotificationsSheet } from '@/features/alerts/NotificationsSheet';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { BleProblems } from '@/features/ble/BleProblems';
+import { useBle } from '@/features/ble/useBle';
 import { useHouseView } from '@/features/dashboard/hooks';
-import { sectionName, worstHealth } from '@/features/dashboard/labels';
-import { bannerDriver, EMPTY_CLASSIFICATION, worstPerParameter, type NodeView } from '@/features/dashboard/model';
+import { sectionName } from '@/features/dashboard/labels';
+import { worstPerParameter, type NodeView } from '@/features/dashboard/model';
+import { AmmoniaRiskCard } from '@/features/dashboard/AmmoniaRiskCard';
 import { MenuButton } from '@/features/navigation/SideMenu';
 import { SyncBanner } from '@/features/sync/SyncBanner';
 import { useNow } from '@/hooks/useNow';
 import { useT } from '@/i18n';
 import { avatarUrl } from '@/lib/avatar';
 import { formatSafeRange, formatTime, formatValue, timeAgo } from '@/lib/format';
-import { adviceFor, issueKey, type Parameter, type ParameterRisk, type RiskLevel } from '@/shared/risk';
-import { useConnection } from '@/store/connection';
-import { elevation, makeStyles, useTheme } from '@/theme';
+import {
+  AMMONIA_DETECTION_LIMIT_PPM,
+  classifyReading,
+  DEFAULT_THRESHOLDS,
+  issueKey,
+  type Parameter,
+  type ParameterRisk,
+  type ThresholdBand,
+} from '@/shared/risk';
 
 /**
  * Figma "Dashboard": avatar circle on the orange band, Temperature and
- * Humidity reading cards, the overall-risk card with the ammonia level, and
- * the Recent Notifications sheet docked at the bottom.
+ * Humidity reading cards, the ammonia-risk card with the ammonia level, and
+ * the Recent Notifications sheet docked at the bottom — nothing else, except
+ * warnings while something is wrong (offline, sync, Bluetooth). Without a
+ * registered house the same cards show the sensor connected over Bluetooth.
  */
 export default function HomeScreen() {
   const t = useT();
-  const styles = useStyles();
-  const { colors } = useTheme();
   const now = useNow();
   const { profile } = useAuth();
-  const online = useConnection((s) => s.online);
-  const realtime = useConnection((s) => s.realtime);
   const view = useHouseView(now);
+  const blePaired = useBle().pairing !== null;
 
   const frame = (children: ReactNode) => (
     <SheetLayout
@@ -66,6 +67,11 @@ export default function HomeScreen() {
   if (view.isLoading && !view.house) return frame(<DashboardSkeleton />);
 
   if (!view.house) {
+    if (blePaired) {
+      return frame(
+        <BleDashboard thresholds={view.thresholds.length ? view.thresholds : DEFAULT_THRESHOLDS} now={now} />,
+      );
+    }
     return frame(
       view.error ? (
         <EmptyState
@@ -77,7 +83,14 @@ export default function HomeScreen() {
           onAction={view.refetch}
         />
       ) : (
-        <EmptyState icon="barn" title={t('dashboard.noHouses')} message={t('dashboard.noHousesHint')} />
+        <>
+          <EmptyState icon="barn" title={t('dashboard.noHouses')} message={t('ble.noRegisteredNodes')} />
+          <Button
+            label={t('ble.connectDirect')}
+            icon="bluetooth"
+            onPress={() => router.push('/(operator)/bluetooth')}
+          />
+        </>
       ),
     );
   }
@@ -86,23 +99,6 @@ export default function HomeScreen() {
   const focus: NodeView[] = selected ? [selected] : views;
   const multiNode = views.length > 1;
 
-  const level = selected ? selected.classification.overall : summary.level;
-  const driver = bannerDriver(selected, summary);
-  let headline = t('dashboard.noReading');
-  if (level === 'low') headline = t('issue.allGood');
-  else if (driver) {
-    const issue = t(issueKey(driver.risk.parameter, driver.risk.direction ?? 'high'));
-    headline = multiNode
-      ? t('dashboard.affected', { issue, section: sectionName(driver.view.node.node_location) })
-      : issue;
-  }
-  const latest =
-    focus
-      .map((v) => v.readingAt)
-      .filter((x): x is string => !!x)
-      .sort()
-      .pop() ?? null;
-  const advice = adviceFor((selected ?? summary.worst?.view ?? views[0])?.classification ?? EMPTY_CLASSIFICATION);
   const offlineNodes = focus.filter((v) => v.health === 'offline');
 
   const reading = (p: Parameter) => {
@@ -124,7 +120,6 @@ export default function HomeScreen() {
   return frame(
     <>
       <SyncBanner fallbackTime={view.dataUpdatedAt} />
-      {online && !realtime ? <Banner tone="info" icon="sync" message={t('offline.realtime')} /> : null}
 
       {view.houses.length > 1 ? (
         <NodeSelector
@@ -134,18 +129,6 @@ export default function HomeScreen() {
           onSelect={view.selectHouse}
         />
       ) : null}
-
-      <View style={styles.houseRow}>
-        <View style={styles.flex}>
-          <Text variant="bodyStrong" accessibilityRole="header" numberOfLines={1}>
-            {house.name}
-          </Text>
-          <Text variant="caption" color="textMuted">
-            {t('dashboard.houseSummary', { area: house.floor_area_m2, chicks: house.chick_count.toLocaleString() })}
-          </Text>
-        </View>
-        <StatusChip status={selected ? selected.health : worstHealth(views)} />
-      </View>
 
       {multiNode ? (
         <NodeSelector
@@ -180,16 +163,14 @@ export default function HomeScreen() {
         );
       })}
 
-      <RiskSummaryCard
-        level={level}
+      <AmmoniaRiskCard
         ammonia={formatValue('ammonia', ammonia.risk.value, !!ammonia.source?.node.ammonia_below_detection)}
         ammoniaLevel={ammonia.risk.level}
         ammoniaStatus={
           ammonia.risk.direction ? t(issueKey('ammonia', ammonia.risk.direction)) : t('dashboard.noReading')
         }
         safeRange={formatSafeRange('ammonia', view.thresholds)}
-        headline={headline}
-        updatedText={t('common.updated', { time: timeAgo(latest, now) })}
+        updatedText={ammonia.updatedText}
       />
 
       {offlineNodes.map((v) => (
@@ -200,143 +181,84 @@ export default function HomeScreen() {
           message={`${sectionName(v.node.node_location)}: ${t('offline.device', { time: formatTime(v.node.last_seen) })}`}
         />
       ))}
-
-      <Card shape="section" style={styles.block}>
-        <Text variant="title">{t('dashboard.whatToDo')}</Text>
-        {advice.map((a) => (
-          <View key={a.action} style={styles.adviceRow}>
-            <Icon name={RISK_ICON[a.level]} size={22} color={colors.risk[a.level].fg} />
-            <View style={styles.flex}>
-              <Text variant="bodyStrong">{t(a.issue)}</Text>
-              <Text>{t(a.action)}</Text>
-            </View>
-          </View>
-        ))}
-      </Card>
-
-      <Button
-        label={t('history.eventLog')}
-        variant="outline"
-        icon="format-list-bulleted"
-        onPress={() => router.push('/events')}
-      />
     </>,
   );
 }
 
-interface RiskSummaryCardProps {
-  level: RiskLevel | null;
-  ammonia: string;
-  ammoniaLevel: RiskLevel | null;
-  ammoniaStatus: string;
-  safeRange: string;
-  headline: string;
-  updatedText: string;
-}
+/** A live sample older than this (or no connection) is shown as stale. */
+const BLE_STALE_MS = 60_000;
 
-/** Figma third card: fan disc · "MODERATE RISK" / "Ammonia Level: 22PPM". */
-function RiskSummaryCard({
-  level,
-  ammonia,
-  ammoniaLevel,
-  ammoniaStatus,
-  safeRange,
-  headline,
-  updatedText,
-}: RiskSummaryCardProps) {
+const finite = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? v : null);
+
+/**
+ * The dashboard cards for a sensor connected directly over Bluetooth (no
+ * registered house): the latest live sample, classified with the thresholds.
+ */
+function BleDashboard({ thresholds, now }: { thresholds: readonly ThresholdBand[]; now: number }) {
   const t = useT();
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const key = level ?? 'unknown';
-  const c = colors.risk[key];
-  const alarming = level === 'moderate' || level === 'high';
-  const ammoniaKey = ammoniaLevel ?? 'unknown';
+  const ble = useBle();
+  const s = ble.lastSample;
+  const ammoniaValue = finite(s?.ammonia);
+  const belowDetection = ammoniaValue !== null && ammoniaValue < AMMONIA_DETECTION_LIMIT_PPM;
+  const c = classifyReading(
+    {
+      temperature: finite(s?.temperature),
+      humidity: finite(s?.humidity),
+      ammonia: ammoniaValue,
+      ammoniaBelowDetection: belowDetection,
+    },
+    thresholds,
+  );
+
+  const connected = ble.state === 'connected';
+  const stale = !connected || ble.lastSampleAt === null || now - ble.lastSampleAt > BLE_STALE_MS;
+  const at = ble.lastSampleAt === null ? null : new Date(ble.lastSampleAt).toISOString();
+  const updatedText = t('common.updated', { time: timeAgo(at, now) });
+
+  const ammoniaText = formatValue('ammonia', c.ammonia.value, belowDetection);
   return (
-    <View
-      style={styles.summaryWrap}
-      accessible
-      accessibilityRole="summary"
-      accessibilityLiveRegion="polite"
-      accessibilityLabel={[
-        t(`risk.title.${key}`),
-        headline,
-        t('home.ammoniaLevel', { value: ammonia }),
-        ammoniaStatus,
-        t('dashboard.safeRange', { range: safeRange }),
-        updatedText,
-      ].join('. ')}
-    >
-      <View style={styles.summaryCard}>
-        <View style={[styles.disc, alarming ? { backgroundColor: c.solid } : null]}>
-          <Icon name={PARAM_ICON.ammonia} size={32} color={alarming ? c.onSolid : colors.text} />
-        </View>
-        <View style={styles.summaryText}>
-          <View style={styles.titleRow}>
-            <Icon name={RISK_ICON[key]} size={22} color={colors.text} />
-            <Text variant="heading" style={styles.riskTitle}>
-              {t(`risk.title.${key}`)}
-            </Text>
-          </View>
-          <Text variant="label" align="center">
-            {t('home.ammoniaLevel', { value: ammonia })}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.statusRow}>
-        <Icon name={RISK_ICON[ammoniaKey]} size={18} color={colors.risk[ammoniaKey].fg} />
-        <Text
-          variant="label"
-          color={ammoniaLevel && ammoniaLevel !== 'low' ? colors.risk[ammoniaKey].fg : 'text'}
-          style={styles.statusText}
-        >
-          {level === 'low' ? `${ammoniaStatus} · ${t('dashboard.safeRange', { range: safeRange })}` : headline}
-        </Text>
-        <Text variant="caption" color="textMuted">
-          {updatedText}
-        </Text>
-      </View>
-    </View>
+    <>
+      <BleProblems state={ble.state} onRetry={() => void ble.connect()} />
+      {ble.state === 'reconnecting' || ble.state === 'idle' || ble.state === 'connecting' ? (
+        <Banner
+          tone="offline"
+          icon="bluetooth-off"
+          message={t(
+            ble.state === 'reconnecting'
+              ? 'ble.reconnecting'
+              : ble.state === 'connecting'
+                ? 'ble.connecting'
+                : 'ble.notConnected',
+          )}
+        />
+      ) : null}
+
+      {(['temperature', 'humidity'] as const).map((p) => (
+        <ParameterCard
+          key={p}
+          parameter={p}
+          value={c[p].value}
+          level={c[p].level}
+          direction={c[p].direction}
+          safeRange={formatSafeRange(p, thresholds)}
+          updatedText={updatedText}
+          stale={stale}
+        />
+      ))}
+
+      <AmmoniaRiskCard
+        ammonia={ammoniaText}
+        ammoniaLevel={c.ammonia.level}
+        ammoniaStatus={
+          c.ammonia.direction
+            ? t(issueKey('ammonia', c.ammonia.direction))
+            : s && ammoniaValue === null
+              ? t('ble.ammoniaUnavailable')
+              : t('dashboard.noReading')
+        }
+        safeRange={formatSafeRange('ammonia', thresholds)}
+        updatedText={updatedText}
+      />
+    </>
   );
 }
-
-const useStyles = makeStyles((t) =>
-  StyleSheet.create({
-    flex: { flex: 1 },
-    houseRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.xs },
-    block: { gap: t.spacing.md },
-    adviceRow: { flexDirection: 'row', gap: t.spacing.md, alignItems: 'flex-start' },
-    summaryWrap: { gap: t.spacing.xs },
-    summaryCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      minHeight: 88,
-      paddingHorizontal: t.spacing.xl,
-      paddingVertical: t.spacing.sm,
-      gap: t.spacing.md,
-      backgroundColor: t.colors.surface,
-      borderWidth: 1,
-      borderColor: t.colors.border,
-      borderRadius: t.radius.pill,
-      ...elevation,
-    },
-    disc: {
-      width: 50,
-      height: 50,
-      borderRadius: 25,
-      backgroundColor: t.colors.paper,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    summaryText: { flex: 1, alignItems: 'center', gap: 2 },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs },
-    riskTitle: { fontSize: 20, lineHeight: 26 },
-    statusRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      columnGap: t.spacing.xs,
-      paddingHorizontal: t.spacing.xl,
-    },
-    statusText: { flexGrow: 1, flexShrink: 1, flexBasis: 180 },
-  }),
-);

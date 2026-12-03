@@ -16,6 +16,7 @@ export default function AuthLayout() {
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       <Stack.Screen name="login" />
       <Stack.Screen name="sign-up" />
+      <Stack.Screen name="verify-email" />
       <Stack.Screen name="forgot-password" />
     </Stack>
   );

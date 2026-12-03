@@ -1,15 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, Text } from '@/components';
+import { Icon, RISK_ICON, Text } from '@/components';
 import { api } from '@/data';
 import { qk } from '@/data/query-keys';
 import { useT } from '@/i18n';
 import { formatTime } from '@/lib/format';
 import { elevation, makeStyles, useTheme } from '@/theme';
+
+import { useLocalAlerts } from './hooks';
+import { mergeAlerts } from './local-alerts';
 
 /** Height of the collapsed sheet (without the bottom inset) — screens pad their content by this. */
 export const NOTIFICATIONS_SHEET_HEIGHT = 128;
@@ -30,8 +33,10 @@ export function NotificationsSheet({ initiallyOpen = false }: { initiallyOpen?: 
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(initiallyOpen);
   const alerts = useRecentAlerts();
-  const recent = (alerts.data ?? []).slice(0, 2);
-  const unread = (alerts.data ?? []).filter((a) => a.status === 'unread').length;
+  const local = useLocalAlerts();
+  const all = useMemo(() => mergeAlerts(alerts.data ?? [], local), [alerts.data, local]);
+  const recent = all.slice(0, 2);
+  const unread = all.filter((a) => a.status === 'unread').length;
 
   return (
     <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>
@@ -69,12 +74,13 @@ export function NotificationsSheet({ initiallyOpen = false }: { initiallyOpen?: 
                 key={a.id}
                 onPress={() => router.push({ pathname: '/alert/[id]', params: { id: String(a.id) } })}
                 accessibilityRole="button"
+                accessibilityLabel={`${t(`risk.badge.${a.risk_level}`)}. ${formatTime(a.created_at)}: ${a.message}`}
                 style={styles.item}
               >
-                <Icon name="alert-circle-outline" size={30} color={colors.text} />
+                <Icon name={RISK_ICON[a.risk_level]} size={30} color={colors.text} />
                 <Text style={styles.flex}>
                   <Text variant="bodyStrong" style={styles.time}>
-                    {formatTime(a.created_at)}
+                    {`${t(`risk.badge.${a.risk_level}`)} · ${formatTime(a.created_at)}`}
                   </Text>
                   {`: ${a.message}`}
                 </Text>

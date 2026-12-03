@@ -45,7 +45,7 @@ export const EXPIRED_CODE = 'expired';
 export const backoffMs = (attempts: number) => Math.min(60_000, 1000 * 2 ** Math.max(0, attempts - 1));
 
 /**
- * Send waiting changes oldest first. A change that cannot reach the server
+ * Send waiting changes oldest first (live sensor samples after everything else). A change that cannot reach the server
  * stops the run, so changes always arrive in the order they were made;
  * refused changes and conflicts are set aside for the user and do not block
  * the rest.
@@ -53,7 +53,13 @@ export const backoffMs = (attempts: number) => Math.min(60_000, 1000 * 2 ** Math
 export async function push(db: LocalDb, opts: PushOptions): Promise<PushReport> {
   const report: PushReport = { sent: new Map(), settled: false, blocked: false };
 
-  for (const { client_id } of await listOutbox(db, 'pending')) {
+  // Live sensor samples go last: hours of them saved without internet must not
+  // hold up a fan/lamp command or a save the user is waiting for (which could
+  // even expire meanwhile). They touch nothing else, so their place is free.
+  const pending = await listOutbox(db, 'pending');
+  const ordered = [...pending.filter((r) => r.kind !== 'ble_samples'), ...pending.filter((r) => r.kind === 'ble_samples')];
+
+  for (const { client_id } of ordered) {
     // Re-read: an earlier send may have rebased it, or a newer command replaced it.
     const row = await getOutboxRow(db, client_id);
     if (!row || row.status !== 'pending') continue;

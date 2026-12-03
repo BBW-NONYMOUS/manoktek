@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 
 import { api } from '@/data';
 import { qk } from '@/data/query-keys';
-import { riskScore, type RiskLevel } from '@/shared/risk';
+import { DEFAULT_THRESHOLDS, riskScore, upgradeLegacyAmmoniaThresholds, type RiskLevel } from '@/shared/risk';
 import { useSelection } from '@/store/selection';
 
 import { sortNodes, summarizeHouse, toNodeView, type NodeView } from './model';
@@ -18,7 +18,12 @@ export function useNodeStatuses() {
 }
 
 export function useThresholds() {
-  return useQuery({ queryKey: qk.thresholds, queryFn: () => api.getThresholds(), staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: qk.thresholds,
+    queryFn: () => api.getThresholds(),
+    select: upgradeLegacyAmmoniaThresholds,
+    staleTime: 5 * 60_000,
+  });
 }
 
 /**
@@ -31,19 +36,21 @@ export function useHouseView(now: number) {
   const nodes = useNodeStatuses();
   const thresholds = useThresholds();
   const { houseId, nodeId, selectHouse, selectNode } = useSelection();
+  // An empty list (nothing synced yet) would classify every reading as High: use the built-in ranges.
+  const bands = thresholds.data && (thresholds.data.length ? thresholds.data : DEFAULT_THRESHOLDS);
 
   const houseList = useMemo(() => houses.data ?? [], [houses.data]);
 
   // Per-house risk for the house switcher
   const houseLevels = useMemo(() => {
     const map = new Map<string, RiskLevel | null>();
-    if (!thresholds.data) return map;
+    if (!bands) return map;
     for (const h of houseList) {
-      const v = (nodes.data ?? []).filter((n) => n.house_id === h.id).map((n) => toNodeView(n, thresholds.data, now));
+      const v = (nodes.data ?? []).filter((n) => n.house_id === h.id).map((n) => toNodeView(n, bands, now));
       map.set(h.id, summarizeHouse(v).level);
     }
     return map;
-  }, [houseList, nodes.data, thresholds.data, now]);
+  }, [houseList, nodes.data, bands, now]);
 
   // No saved choice yet → open the house that needs attention most.
   const worstHouse = useMemo(() => {
@@ -62,11 +69,11 @@ export function useHouseView(now: number) {
   }, [house, houseId, selectHouse, nodes.data]);
 
   const views: NodeView[] = useMemo(() => {
-    if (!house || !thresholds.data) return [];
+    if (!house || !bands) return [];
     return sortNodes(
-      (nodes.data ?? []).filter((n) => n.house_id === house.id).map((n) => toNodeView(n, thresholds.data, now)),
+      (nodes.data ?? []).filter((n) => n.house_id === house.id).map((n) => toNodeView(n, bands, now)),
     );
-  }, [house, nodes.data, thresholds.data, now]);
+  }, [house, nodes.data, bands, now]);
 
   const summary = useMemo(() => summarizeHouse(views), [views]);
   const selected = nodeId === 'all' ? null : (views.find((v) => v.node.device_id === nodeId) ?? null);
@@ -85,7 +92,7 @@ export function useHouseView(now: number) {
     nodeId: selected ? selected.node.device_id : 'all',
     selectHouse,
     selectNode,
-    thresholds: thresholds.data ?? [],
+    thresholds: bands ?? [],
     isLoading: houses.isPending || nodes.isPending || thresholds.isPending,
     error: houses.error ?? nodes.error ?? thresholds.error,
     isRefetching: nodes.isRefetching,

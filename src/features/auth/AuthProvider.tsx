@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { api, ApiError, type Profile } from '@/data';
 import type { AuthSession, SignUpInput } from '@/data/api';
 import { qk } from '@/data/query-keys';
-import { pickGoogleAccount, signOutGoogle } from '@/features/auth/google';
+import { pickGoogleAccount, signInWithGoogleBrowser, signOutGoogle } from '@/features/auth/google';
 import { resetBle } from '@/features/ble/useBle';
 import { unregisterPush } from '@/features/notifications/push';
 import { t } from '@/i18n';
@@ -22,9 +22,11 @@ interface AuthContextValue {
   /** Message to show on the login screen (e.g. account deactivated) */
   notice: string | null;
   signIn: (email: string, password: string) => Promise<void>;
-  /** Native Google account picker → Supabase. Resolves quietly if the user closes the picker. */
+  /** Google account picker (or the browser without Play services) → Supabase. Resolves quietly if the user closes it. */
   signInWithGoogle: () => Promise<void>;
   signUp: (input: SignUpInput) => Promise<void>;
+  /** Confirm a new account with the code from its signup email, then sign in. */
+  verifyEmail: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
   clearNotice: () => void;
 }
@@ -74,6 +76,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useSelection.getState().reset();
   }, [queryClient]);
 
+  // Signed out by the server (session expired or revoked) instead of the Sign out
+  // button: the previous user's cached data and Bluetooth link must still go.
+  const lastUserId = useRef<string | null>(null);
+  useEffect(() => {
+    if (session === undefined) return;
+    const userId = session?.userId ?? null;
+    const previous = lastUserId.current;
+    lastUserId.current = userId;
+    if (!previous || previous === userId) return;
+    void resetBle().catch(() => undefined);
+    queryClient.clear();
+    void clearPersistedCache().catch(() => undefined);
+    useSelection.getState().reset();
+  }, [session, queryClient]);
+
   // Deactivated (or deleted) account → sign out with an explanation.
   useEffect(() => {
     const p = profileQuery.data;
@@ -98,13 +115,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setNotice(null);
     const pick = await pickGoogleAccount();
     if (pick.status === 'cancelled') return;
-    await api.signInWithGoogle(pick.idToken);
+    if (pick.status === 'browser') {
+      if ((await signInWithGoogleBrowser()) === 'cancelled') return;
+    } else {
+      await api.signInWithGoogle(pick.idToken);
+    }
     setSession(await api.getSession());
   }, []);
 
   const signUp = useCallback(async (input: SignUpInput) => {
     setNotice(null);
     await api.signUp(input);
+    setSession(await api.getSession());
+  }, []);
+
+  const verifyEmail = useCallback(async (email: string, code: string) => {
+    setNotice(null);
+    await api.verifySignupCode(email, code);
     setSession(await api.getSession());
   }, []);
 
@@ -133,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signInWithGoogle,
       signUp,
+      verifyEmail,
       signOut,
       clearNotice: () => setNotice(null),
     };
@@ -145,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signIn,
     signInWithGoogle,
     signUp,
+    verifyEmail,
     signOut,
   ]);
 

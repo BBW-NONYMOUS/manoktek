@@ -76,6 +76,18 @@ describe('push', () => {
     expect(await listOutbox(db)).toEqual([]);
   });
 
+  it('sends a waiting user change before a backlog of live sensor samples', async () => {
+    await queue(db, 'ble_samples', 'samples:d1', { deviceId: 'd1', samples: [] });
+    await queue(db, 'ble_samples', 'samples:d1', { deviceId: 'd1', samples: [] });
+    await queue(db, 'ack_alert', 'alert:1', { id: 1, userId: 'u1' });
+    const send = sendWith(() => ({ kind: 'ok', value: null }));
+
+    await push(db, { send, now: NOW, commandMaxAgeMs: 10 * MIN });
+
+    expect(send.calls.map((r) => r.kind)).toEqual(['ack_alert', 'ble_samples', 'ble_samples']);
+    expect(await listOutbox(db)).toEqual([]);
+  });
+
   it('stops at a connection problem so later changes keep their order', async () => {
     await queue(db, 'ack_alert', 'alert:1', { id: 1, userId: 'u1' });
     await queue(db, 'ack_alert', 'alert:2', { id: 2, userId: 'u1' });

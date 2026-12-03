@@ -27,7 +27,8 @@ export type Direction = 'ok' | 'low' | 'high';
  * `null` bounds are open-ended (−∞ / +∞).
  *
  * Boundary rule: a value that sits exactly on a shared edge belongs to the
- * LOWER-risk band. This gives the paper's continuous boundaries, e.g.
+ * LOWER-risk band for temperature/humidity. Ammonia upper bounds are exclusive.
+ * This gives the continuous boundaries, e.g.
  * Temperature Low = 28.0–32.0, Moderate = >32.0–35.0, High = >35.0.
  */
 export interface ThresholdBand {

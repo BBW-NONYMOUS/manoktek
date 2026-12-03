@@ -2,14 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
 import { Avatar, Banner, Button, SheetLayout, Text, TextField } from '@/components';
 import { ApiError } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { googleAvailable, googleUnavailableMessageKey } from '@/features/auth/google';
 import { useT } from '@/i18n';
 import { usePreferences } from '@/store/preferences';
 import { fonts, makeStyles } from '@/theme';
@@ -28,10 +27,10 @@ export default function LoginScreen() {
   const t = useT();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { signIn, signInWithGoogle, notice } = useAuth();
+  const { signIn, notice } = useAuth();
   const remembered = usePreferences((s) => s.lastAccount);
   const [error, setError] = useState<string | null>(null);
-  const [googleBusy, setGoogleBusy] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
 
   const { control, handleSubmit, formState, setFocus, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -44,28 +43,18 @@ export default function LoginScreen() {
 
   const submit = handleSubmit(async ({ email, password }) => {
     setError(null);
+    setUnconfirmedEmail(null);
     try {
       await signIn(email, password);
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'unconfirmed') {
+        setUnconfirmedEmail(email.trim());
+        setError(t('login.unconfirmed'));
+        return;
+      }
       setError(e instanceof ApiError ? e.message : t('common.errorTitle'));
     }
   });
-
-  const google = async () => {
-    if (!googleAvailable) {
-      Alert.alert(t('login.google'), t(googleUnavailableMessageKey));
-      return;
-    }
-    setError(null);
-    setGoogleBusy(true);
-    try {
-      await signInWithGoogle();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('login.googleFailed'));
-    } finally {
-      setGoogleBusy(false);
-    }
-  };
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -101,6 +90,13 @@ export default function LoginScreen() {
 
         {notice ? <Banner tone="danger" icon="account-cancel-outline" message={notice} /> : null}
         {error ? <Banner tone="danger" icon="alert-circle-outline" message={error} /> : null}
+        {unconfirmedEmail ? (
+          <Button
+            label={t('login.confirmEmail')}
+            icon="email-check-outline"
+            onPress={() => router.push({ pathname: '/verify-email', params: { email: unconfirmedEmail } })}
+          />
+        ) : null}
 
         <View style={styles.fields}>
           {remembered ? null : (
@@ -157,14 +153,6 @@ export default function LoginScreen() {
             variant="secondary"
             loading={formState.isSubmitting}
             onPress={() => void submit()}
-          />
-          <Button
-            label={t('login.google')}
-            variant="secondary"
-            icon="google"
-            loading={googleBusy}
-            disabled={formState.isSubmitting}
-            onPress={() => void google()}
           />
           <Link href="/forgot-password" asChild>
             <Pressable accessibilityRole="link" hitSlop={8} style={styles.linkHit}>

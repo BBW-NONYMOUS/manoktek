@@ -1,4 +1,5 @@
 import type { ReadingRecord } from '@/shared/risk';
+import type { SensorSample } from '@/features/ble/samples';
 
 import type {
   ActuatorAction,
@@ -56,6 +57,9 @@ export interface ManokApi {
   signInWithGoogle(idToken: string): Promise<void>;
   /** Self-registration (email + password). New accounts are always Operators. */
   signUp(input: SignUpInput): Promise<void>;
+  /** Confirm a new account with the code from its signup email; signs the user in. */
+  verifySignupCode(email: string, code: string): Promise<void>;
+  resendSignupConfirmation(email: string): Promise<void>;
   signOut(): Promise<void>;
   sendPasswordResetCode(email: string): Promise<void>;
   resetPasswordWithCode(email: string, code: string, newPassword: string): Promise<void>;
@@ -81,6 +85,7 @@ export interface ManokApi {
   removePushToken(token: string): Promise<void>;
   /** Validated 5-minute records built from Bluetooth samples; saved locally first, synced when online. */
   ingestBleReadings(deviceId: string, records: ReadingRecord[]): Promise<void>;
+  ingestBleSamples(deviceId: string, samples: SensorSample[]): Promise<void>;
   /** The phone is connected to this node over Bluetooth right now (keeps it online on the server). */
   bleHeartbeat(deviceId: string): Promise<void>;
 

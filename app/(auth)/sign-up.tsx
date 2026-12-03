@@ -34,7 +34,6 @@ export default function SignUpScreen() {
   const styles = useStyles();
   const { signUp } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const [confirmationSent, setConfirmationSent] = useState(false);
 
   const { control, handleSubmit, formState, setFocus } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -43,7 +42,6 @@ export default function SignUpScreen() {
 
   const submit = handleSubmit(async (v) => {
     setError(null);
-    setConfirmationSent(false);
     try {
       await signUp({
         username: v.username,
@@ -51,7 +49,10 @@ export default function SignUpScreen() {
         contact_number: v.contact ? v.contact.replace(/[\s-]/g, '') : null,
         password: v.password,
       });
-      if (!(await api.getSession())) setConfirmationSent(true);
+      // Email confirmation is on: finish with the emailed code (or link).
+      if (!(await api.getSession())) {
+        router.replace({ pathname: '/verify-email', params: { email: v.email.trim() } });
+      }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.errorTitle'));
     }
@@ -66,8 +67,6 @@ export default function SignUpScreen() {
           {t('signup.title')}
         </Text>
         {error ? <Banner tone="danger" icon="alert-circle-outline" message={error} /> : null}
-        {confirmationSent ? <Banner tone="info" icon="email-outline" message={t('signup.confirmEmail')} /> : null}
-
         <View style={styles.fields}>
           <Controller
             control={control}

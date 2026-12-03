@@ -5,8 +5,10 @@ import { secureStorage } from '@/lib/storage';
 
 /** The ESP32 this phone is paired with, and which sensor node it is. */
 export interface Pairing {
-  deviceId: string;
+  /** null connects directly before a cloud node has been registered. */
+  deviceId: string | null;
   peripheralId: string;
+  ownerId?: string;
   /** Expected serial key id in each message (devices.serial_id), if known */
   serial: string | null;
 }

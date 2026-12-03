@@ -7,6 +7,7 @@ import {
   Banner,
   Button,
   Card,
+  ListRow,
   ListSkeleton,
   NodeSelector,
   SegmentedControl,
@@ -17,6 +18,8 @@ import {
 import { api, ApiError, type ActuatorAction, type ActuatorType, type Profile, type ProfilePrefs } from '@/data';
 import { qk } from '@/data/query-keys';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { BleRelayControls } from '@/features/ble/BleRelayControls';
+import { useBle } from '@/features/ble/useBle';
 import { useActuatorStates, useRecentCommands, useSendCommand } from '@/features/controls/hooks';
 import { feedbackFor, overrideUntil } from '@/features/controls/model';
 import { useHouseView } from '@/features/dashboard/hooks';
@@ -46,8 +49,9 @@ export default function SettingsScreen() {
   const now = useNow(5_000);
   const view = useHouseView(now);
   const queryClient = useQueryClient();
-  const { profile } = useAuth();
+  const { profile, isAdmin } = useAuth();
   const prefs = usePreferences();
+  const ble = useBle();
 
   // Controls act on ONE node: the selected one, else the node that needs action most.
   const node = view.selected ?? view.summary.worst?.view ?? view.views[0] ?? null;
@@ -133,8 +137,12 @@ export default function SettingsScreen() {
         <Text variant="title" accessibilityRole="header">
           {t('settings.controls')}
         </Text>
+        {/* The side menu follows the Figma (Analytics, Settings, About, Help); Bluetooth lives here. */}
+        <ListRow icon="bluetooth" title={t('menu.bluetooth')} onPress={() => router.push('/bluetooth')} />
 
-        {view.isLoading ? (
+        {ble.pairing || (!view.isLoading && !node) ? (
+          <BleRelayControls />
+        ) : view.isLoading ? (
           <ListSkeleton rows={3} />
         ) : !node ? (
           <Text color="textMuted">{t('dashboard.noHousesHint')}</Text>
@@ -257,6 +265,9 @@ export default function SettingsScreen() {
           value={prefs.theme}
           onChange={prefs.setTheme}
         />
+        {isAdmin ? (
+          <ListRow icon="shield-account" title={t('menu.admin')} onPress={() => router.push('/admin')} />
+        ) : null}
       </Card>
 
       <View style={styles.returnRow}>

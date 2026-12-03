@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import BluetoothScreen from '../../../../app/(operator)/bluetooth';
 import type { LinkSnapshot } from '../link';
@@ -16,12 +16,14 @@ const snapshot = (over: Partial<LinkSnapshot> = {}): LinkSnapshot => ({
   badMessages: 0,
   wrongNode: 0,
   uploadError: null,
+  recentSamples: [],
+  localRecords: [],
   ...over,
 });
 
 const mockBle = {
   snap: snapshot(),
-  pairing: null as null | { deviceId: string; peripheralId: string; serial: string | null },
+  pairing: null as null | { deviceId: string | null; peripheralId: string; serial: string | null },
   startScan: jest.fn(),
   stopScan: jest.fn(),
   pairAndConnect: jest.fn(),
@@ -34,12 +36,22 @@ jest.mock('@/features/ble/useBle', () => ({
 }));
 
 jest.mock('@/features/dashboard/hooks', () => ({
+  useThresholds: () => ({ data: undefined }),
   useNodeStatuses: () => ({
     data: [{ device_id: 'd1', device_name: 'node-1', house_name: 'Bahay 1', node_location: 'center' }],
   }),
 }));
+const mockDevices = {
+  data: [{ id: 'd1', device_name: 'node-1', serial_id: 'MANOKTEK-ESP32-001' as string | null }],
+};
 jest.mock('@/features/admin/hooks', () => ({
-  useAllDevices: () => ({ data: [{ id: 'd1', device_name: 'node-1', serial_id: 'MANOKTEK-ESP32-001' }] }),
+  useAllDevices: () => mockDevices,
+}));
+const mockAuth = { profile: { id: 'u1' }, isAdmin: false };
+jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => mockAuth }));
+const mockRegister = jest.fn();
+jest.mock('@/features/ble/register', () => ({
+  registerBleNode: (...a: unknown[]) => mockRegister(...a),
 }));
 jest.mock('@/offline/status', () => ({
   useSyncStatus: (sel: (s: { pending: number }) => unknown) => sel({ pending: 3 }),
@@ -48,6 +60,8 @@ jest.mock('@/offline/status', () => ({
 beforeEach(() => {
   mockBle.snap = snapshot();
   mockBle.pairing = null;
+  mockAuth.isAdmin = false;
+  mockDevices.data = [{ id: 'd1', device_name: 'node-1', serial_id: 'MANOKTEK-ESP32-001' }];
   jest.clearAllMocks();
 });
 
@@ -67,6 +81,47 @@ it('a found sensor is paired to the chosen node', () => {
   expect(mockBle.pairAndConnect).toHaveBeenCalledWith(node, 'd1', 'MANOKTEK-ESP32-001');
 });
 
+it('admin: registers an unregistered ESP32 so its readings go to the database', async () => {
+  const node = { peripheralId: 'AA:BB', name: 'MANOKTEK_ESP32', rssi: -50 };
+  mockBle.snap = snapshot({ found: [node] });
+  mockDevices.data = [{ id: 'd1', device_name: 'node-1', serial_id: null }];
+  mockAuth.isAdmin = true;
+  mockRegister.mockResolvedValue({ id: 'd9' });
+  render(<BluetoothScreen />);
+  fireEvent.press(screen.getByText('MANOKTEK_ESP32'));
+  fireEvent.press(screen.getByRole('button', { name: 'Register this ESP32 and save to the database' }));
+  await waitFor(() => expect(mockBle.pairAndConnect).toHaveBeenCalledWith(node, 'd9', 'MANOKTEK-ESP32-001'));
+  expect(mockRegister).toHaveBeenCalledWith('MANOKTEK-ESP32-001', 'u1');
+});
+
+it('operator: explains that an administrator must register the ESP32 for database sync', () => {
+  const node = { peripheralId: 'AA:BB', name: 'MANOKTEK_ESP32', rssi: -50 };
+  mockBle.snap = snapshot({ found: [node] });
+  mockDevices.data = [{ id: 'd1', device_name: 'node-1', serial_id: null }];
+  render(<BluetoothScreen />);
+  fireEvent.press(screen.getByText('MANOKTEK_ESP32'));
+  expect(screen.getByText(/ask an administrator to register serial MANOKTEK-ESP32-001/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Register this ESP32 and save to the database' })).toBeNull();
+});
+
+it('connects directly without choosing a registered house or node', () => {
+  const node = { peripheralId: 'AA:BB', name: 'MANOKTEK_ESP32', rssi: -50 };
+  mockBle.snap = snapshot({ found: [node] });
+  render(<BluetoothScreen />);
+  fireEvent.press(screen.getByText('MANOKTEK_ESP32'));
+  fireEvent.press(screen.getByRole('button', { name: 'Connect for live readings' }));
+  expect(mockBle.pairAndConnect).toHaveBeenCalledWith(node, null, null);
+});
+
+it('shows a direct connection and local record count instead of claiming cloud sync', () => {
+  mockBle.pairing = { deviceId: null, peripheralId: 'AA:BB', serial: null };
+  mockBle.snap = snapshot({ state: 'connected' });
+  render(<BluetoothScreen />);
+  expect(screen.getByText('Connected')).toBeTruthy();
+  expect(screen.getByText('0 records saved on this phone')).toBeTruthy();
+  expect(screen.queryByText('3 waiting to sync')).toBeNull();
+});
+
 it('connected: shows the status and this window’s samples', () => {
   mockBle.pairing = { deviceId: 'd1', peripheralId: 'AA:BB', serial: null };
   mockBle.snap = snapshot({
@@ -83,11 +138,85 @@ it('connected: shows the status and this window’s samples', () => {
   expect(mockBle.disconnect).toHaveBeenCalled();
 });
 
+it('shows the ammonia value with its uncalibrated test-estimate warning', () => {
+  mockBle.pairing = { deviceId: null, peripheralId: 'AA:BB', serial: null };
+  mockBle.snap = snapshot({
+    state: 'connected',
+    lastSample: {
+      serial: null,
+      temperature: 29,
+      humidity: 65,
+      ammonia: 96.43,
+      ammoniaEstimated: true,
+      ammoniaRawAdc: 205,
+    },
+  });
+  render(<BluetoothScreen />);
+  expect(screen.getByText(/96\.43 ppm/)).toBeTruthy();
+  expect(screen.getByText(/test estimate \(raw 205\/4095\)/)).toBeTruthy();
+  expect(screen.getByText(/ppm accuracy needs sensor calibration/)).toBeTruthy();
+});
+
+it('shows the live raw signal and calibration status instead of blaming the cable', () => {
+  mockBle.pairing = { deviceId: null, peripheralId: 'AA:BB', serial: null };
+  mockBle.snap = snapshot({
+    state: 'connected',
+    lastSample: { serial: null, temperature: 29, humidity: 65, ammonia: NaN,
+      ammoniaRawAdc: 111, ammoniaDiagnostic: 'CAL REQUIRED' },
+  });
+  render(<BluetoothScreen />);
+  expect(screen.getByText('Live NH3 sensor signal: 111/4095 ADC')).toBeTruthy();
+  expect(screen.getByText(/Reference calibration is required/)).toBeTruthy();
+  expect(screen.queryByText(/check that the MQ-137 sensor and its cable/)).toBeNull();
+});
+
+it.each([
+  [12.4, 'LOW', 'Low risk'],
+  [20, 'MODERATE', 'Moderate risk'],
+  [26, 'HIGH', 'High risk'],
+] as const)('shows live NH3 ppm and the firmware category at %s ppm', (ammonia, ammoniaWarning, label) => {
+  mockBle.pairing = { deviceId: null, peripheralId: 'AA:BB', serial: null };
+  mockBle.snap = snapshot({
+    state: 'connected',
+    lastSample: { serial: null, temperature: 29, humidity: 65, ammonia, ammoniaWarning },
+  });
+  render(<BluetoothScreen />);
+  expect(screen.getByText(new RegExp(`${ammonia} ppm`))).toBeTruthy();
+  expect(screen.getByText(`NH3 (ammonia): ${label}`)).toBeTruthy();
+});
+
 it('permission refused: explains and links to settings', () => {
   mockBle.snap = snapshot({ state: 'permission_denied' });
   render(<BluetoothScreen />);
   expect(screen.getByText('Allow Bluetooth permission to connect.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
+});
+
+it('permission refused: asks again from the screen', () => {
+  mockBle.snap = snapshot({ state: 'permission_denied' });
+  render(<BluetoothScreen />);
+  fireEvent.press(screen.getByRole('button', { name: 'Allow Bluetooth' }));
+  expect(mockBle.startScan).toHaveBeenCalled();
+});
+
+it('Bluetooth off: offers to turn it on', () => {
+  mockBle.snap = snapshot({ state: 'bluetooth_off' });
+  render(<BluetoothScreen />);
+  expect(screen.getByText('Turn on Bluetooth to connect.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Turn on Bluetooth' })).toBeTruthy();
+});
+
+it('Location off (Android 11 and older): offers to turn it on', () => {
+  mockBle.snap = snapshot({ state: 'location_off' });
+  render(<BluetoothScreen />);
+  expect(screen.getByRole('button', { name: 'Turn on Location' })).toBeTruthy();
+});
+
+it('nothing found: tells the farmer what to check on the ESP32', () => {
+  render(<BluetoothScreen />);
+  fireEvent.press(screen.getByRole('button', { name: 'Scan for sensor' }));
+  expect(screen.getByText('No ManokTek node found nearby')).toBeTruthy();
+  expect(screen.getByText(/its screen shows the temperature/)).toBeTruthy();
 });
 
 it('no Bluetooth (web, Expo Go, unsupported phone): says so without blaming the web', () => {

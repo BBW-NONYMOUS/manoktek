@@ -2,10 +2,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Icon, RiskBadge, RISK_ICON, Text } from '@/components';
 import type { AlertWithNode } from '@/data';
+import { useThresholds } from '@/features/dashboard/hooks';
 import { sectionName } from '@/features/dashboard/labels';
 import { useT } from '@/i18n';
 import { formatTime } from '@/lib/format';
 import { makeStyles, useTheme } from '@/theme';
+
+import { adviceForEvent } from './risk-events';
 
 export function alertTitle(a: AlertWithNode, t: (k: string) => string): string {
   if (a.alert_type === 'health' && a.parameter) return t(`param.${a.parameter}`);
@@ -26,7 +29,22 @@ export function AlertRow({ alert, onPress, onAcknowledge }: AlertRowProps) {
   const c = colors.risk[alert.risk_level];
   const unread = alert.status === 'unread';
   const title = alertTitle(alert, t);
-  const where = [sectionName(alert.node_location), alert.house_name].filter(Boolean).join(' · ');
+  const where = [alert.node_location ? sectionName(alert.node_location) : null, alert.house_name]
+    .filter(Boolean)
+    .join(' · ');
+  const thresholds = useThresholds();
+  const { actionKey } = adviceForEvent(
+    {
+      alertType: alert.alert_type,
+      parameter: alert.parameter,
+      level: alert.risk_level,
+      direction: null,
+      value: alert.observed_value,
+    },
+    thresholds.data ?? [],
+  );
+  // Only advice we can stand behind: health alerts need a reading to know which way to act.
+  const todo = actionKey && (alert.alert_type !== 'health' || alert.observed_value !== null) ? t(actionKey) : null;
 
   return (
     <View style={[styles.row, unread && styles.unread]}>
@@ -39,6 +57,7 @@ export function AlertRow({ alert, onPress, onAcknowledge }: AlertRowProps) {
           t(`risk.badge.${alert.risk_level}`),
           alert.is_critical ? t('alerts.critical') : '',
           alert.message,
+          todo ? `${t('alerts.whatToDo')}: ${todo}` : '',
           where,
           formatTime(alert.created_at),
         ]
@@ -70,6 +89,12 @@ export function AlertRow({ alert, onPress, onAcknowledge }: AlertRowProps) {
             {unread ? <View style={[styles.dot, { backgroundColor: colors.risk.high.solid }]} /> : null}
           </View>
           <Text numberOfLines={3}>{alert.message}</Text>
+          {todo ? (
+            <Text numberOfLines={2}>
+              <Text variant="bodyStrong">{`${t('alerts.whatToDo')}: `}</Text>
+              {todo}
+            </Text>
+          ) : null}
           <Text variant="caption" color="textMuted">
             {where}
           </Text>

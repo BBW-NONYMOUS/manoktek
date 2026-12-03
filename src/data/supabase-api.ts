@@ -115,6 +115,9 @@ export const supabaseApi: ManokApi = {
       if (/invalid login credentials/i.test(error.message)) {
         throw new ApiError('Wrong email or password.', 'credentials');
       }
+      if (error.code === 'email_not_confirmed' || /email not confirmed/i.test(error.message)) {
+        throw new ApiError('Your email is not confirmed yet.', 'unconfirmed');
+      }
       fail(error);
     }
   },
@@ -170,6 +173,32 @@ export const supabaseApi: ManokApi = {
           'Sign up is turned off on this server. Please ask your administrator for an account.',
           'disabled',
         );
+      }
+      fail(error);
+    }
+  },
+
+  async verifySignupCode(email, code) {
+    const { error } = await requireSupabase().auth.verifyOtp({
+      email: email.trim(),
+      token: code.trim(),
+      type: 'signup',
+    });
+    if (error) {
+      if (/network|fetch/i.test(error.message)) fail(error);
+      throw new ApiError('That code is wrong or has expired. Tap "Resend email" to get a new one.', 'otp');
+    }
+  },
+
+  async resendSignupConfirmation(email) {
+    const { error } = await requireSupabase().auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: EMAIL_VERIFICATION_REDIRECT },
+    });
+    if (error) {
+      if (/rate limit|only request this after/i.test(error.message)) {
+        throw new ApiError('Please wait a minute before asking for another email.', 'rate_limit');
       }
       fail(error);
     }
@@ -384,6 +413,14 @@ export const supabaseApi: ManokApi = {
     const { error } = await requireSupabase().rpc('ingest_ble_readings', {
       p_device_id: deviceId,
       p_records: records as unknown as Json,
+    });
+    if (error) fail(error);
+  },
+
+  async ingestBleSamples(deviceId, samples) {
+    const { error } = await requireSupabase().rpc('ingest_ble_samples', {
+      p_device_id: deviceId,
+      p_samples: samples as unknown as Json,
     });
     if (error) fail(error);
   },

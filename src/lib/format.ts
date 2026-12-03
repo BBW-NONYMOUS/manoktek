@@ -2,7 +2,7 @@ import { TZDate } from '@date-fns/tz';
 import { differenceInCalendarDays, format } from 'date-fns';
 
 import { t } from '@/i18n';
-import { AMMONIA_DETECTION_LIMIT_PPM, type Parameter, type ThresholdBand } from '@/shared/risk';
+import { AMMONIA_DETECTION_LIMIT_PPM, bandsFor, type Parameter, type ThresholdBand } from '@/shared/risk';
 
 export const TIME_ZONE = 'Asia/Manila';
 
@@ -15,11 +15,13 @@ function trim(n: number, digits = 1): string {
 }
 
 /** "31.2", "65", or "Below 5" — the number part only. */
-export function formatNumber(parameter: Parameter, value: number | null, belowDetection = false): string {
-  if (parameter === 'ammonia' && (belowDetection || (value !== null && value < AMMONIA_DETECTION_LIMIT_PPM))) {
+export function formatNumber(parameter: Parameter, value: number | null, _belowDetection = false): string {
+  if (value === null || !Number.isFinite(value)) return t('common.dash');
+  if (parameter === 'ammonia' && value < AMMONIA_DETECTION_LIMIT_PPM) {
     return t('dashboard.belowDetection');
   }
-  if (value === null || !Number.isFinite(value)) return t('common.dash');
+  // Keep ppm precision: rounding 14.99 to 15 would contradict Moderate risk.
+  if (parameter === 'ammonia') return String(value);
   return parameter === 'humidity' ? String(Math.round(value)) : trim(value);
 }
 
@@ -32,12 +34,19 @@ export function formatValue(parameter: Parameter, value: number | null, belowDet
 
 /** "28–32 °C" for the safe band of a parameter. */
 export function formatSafeRange(parameter: Parameter, thresholds: readonly ThresholdBand[]): string {
-  const safe = thresholds.find((b) => b.parameter === parameter && b.risk_level === 'low');
+  const safe = bandsFor(parameter, thresholds).find((b) => b.risk_level === 'low');
   if (!safe) return t('common.dash');
   const unit = parameter === 'humidity' ? '%' : ` ${UNIT[parameter]}`;
-  if (safe.min_value === null && safe.max_value !== null) return `≤ ${trim(safe.max_value)}${unit}`;
+  if (safe.min_value === null && safe.max_value !== null)
+    return `${parameter === 'ammonia' ? '<' : '≤'} ${trim(safe.max_value)}${unit}`;
   if (safe.max_value === null && safe.min_value !== null) return `≥ ${trim(safe.min_value)}${unit}`;
   return `${trim(safe.min_value ?? 0)}–${trim(safe.max_value ?? 0)}${unit}`;
+}
+
+/** "35 °C", "24.99 ppm", "80%" — a threshold edge, kept to two decimals so it stays exact. */
+export function formatLimit(parameter: Parameter, value: number): string {
+  const n = String(Math.round(value * 100) / 100);
+  return parameter === 'humidity' ? `${n}%` : `${n} ${UNIT[parameter]}`;
 }
 
 /** "just now", "5 min ago", "2 hours ago", "3 days ago". */
@@ -81,7 +90,7 @@ export function formatAxis(iso: string, period: 'day' | 'week' | 'month' | 'year
   const d = inManila(iso);
   switch (period) {
     case 'day':
-      return format(d, 'ha');
+      return format(d, 'HH:mm'); // Figma analytics axis: 14:00
     case 'week':
       return format(d, 'EEE');
     case 'month':

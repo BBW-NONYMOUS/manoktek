@@ -116,6 +116,19 @@ export class SyncEngine {
     return run;
   }
 
+  /** Upload waiting changes without downloading the server snapshots. */
+  async upload(): Promise<void> {
+    // Live samples arrive every ten seconds. Upload the durable outbox without
+    // downloading all dashboard/history tables on every sensor notification.
+    await this.exclusive(async () => {
+      try {
+        await this.pushPhase(await this.deps.openDb());
+      } finally {
+        await this.refreshStatus();
+      }
+    });
+  }
+
   /** Back online: retry waiting changes right away. */
   async wake(): Promise<void> {
     if (!this.userId) return;

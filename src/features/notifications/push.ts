@@ -132,16 +132,52 @@ export async function unregisterPush() {
   registeredToken = null;
 }
 
+/**
+ * Show a phone notification for an alert raised on this phone (a sensor
+ * connected directly over Bluetooth has no server to send a push). Uses the
+ * same channels as pushes and follows Mute Alarm. Never asks for permission:
+ * it is called while the app is in the background.
+ */
+export async function notifyLocally({
+  title,
+  body,
+  level,
+  alertId,
+}: {
+  title: string;
+  body: string;
+  level: 'low' | 'moderate' | 'high';
+  alertId: number;
+}): Promise<void> {
+  if (!notificationsAvailable) return;
+  try {
+    const Notifications = notifications();
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const muted = usePreferences.getState().muteAlarm;
+    const channel = level === 'high' ? 'critical' : 'warnings';
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, data: { alertId }, sound: !muted },
+      trigger: Platform.OS === 'android' ? { channelId: muted ? `${channel}-silent` : channel } : null,
+    });
+  } catch (err) {
+    console.warn('Local notification failed', err);
+  }
+}
+
+/** Server alerts have positive ids; alerts saved on this phone negative ones. */
 function alertIdFrom(response: NotificationResponse | null | undefined): number | null {
   const data = response?.notification.request.content.data as { alertId?: number | string } | undefined;
   const id = Number(data?.alertId);
-  return Number.isFinite(id) && id > 0 ? id : null;
+  return Number.isInteger(id) && id !== 0 ? id : null;
 }
 
 function openAlert(response: NotificationResponse | null | undefined) {
   const id = alertIdFrom(response);
   if (id) router.push({ pathname: '/alert/[id]', params: { id: String(id) } });
 }
+
+/** The last tap already opened. Kept for the whole app run, so signing out and in does not open it again. */
+let handled: string | null = null;
 
 /**
  * Tapping a push notification opens the matching alert detail — both when the
@@ -151,7 +187,6 @@ export function useNotificationDeepLinks(enabled: boolean) {
   useEffect(() => {
     if (!enabled || !notificationsAvailable) return;
     const Notifications = notifications();
-    let handled: string | null = null;
     const open = (r: NotificationResponse | null) => {
       const key = r?.notification.request.identifier ?? null;
       if (!r || key === handled) return;

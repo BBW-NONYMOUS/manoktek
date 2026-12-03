@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confirm your ManokTek email</title>
+  </head>
+  <body style="margin: 0; padding: 24px 16px; background-color: #f5f7f5; font-family: Arial, sans-serif; color: #183528;">
+    <div style="max-width: 480px; margin: 0 auto; padding: 28px 24px; background-color: #ffffff; border-radius: 16px;">
+      <h1 style="margin: 0 0 16px; font-size: 24px;">Confirm your ManokTek email</h1>
+      <p style="font-size: 16px; line-height: 1.5;">Your registration verification code is:</p>
+      <p style="margin: 24px 0; font-family: monospace; font-size: 36px; font-weight: bold; text-align: center; white-space: nowrap; user-select: all; -webkit-user-select: all;">{{ .Token }}</p>
+      <p style="font-size: 16px; line-height: 1.5;">Press and hold the code to copy it. Return to ManokTek on your phone, paste it into <strong>Verification code</strong>, then tap <strong>Confirm email</strong>.</p>
+      <p style="font-size: 14px; line-height: 1.5;">If the code has expired, tap <strong>Resend email</strong> in the app and use the code from the newest email.</p>
+      <p style="font-size: 14px; line-height: 1.5;">If you opened this email on a phone with ManokTek installed, you can also <a href="{{ .ConfirmationURL }}" style="color: #24613c;">confirm your email using this link</a>.</p>
+      <p style="margin-top: 24px; font-size: 13px; line-height: 1.5; color: #52675a;">Do not share this code. If you did not register for ManokTek, you can ignore this email.</p>
+    </div>
+  </body>
+</html>

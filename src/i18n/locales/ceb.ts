@@ -97,6 +97,7 @@ const ceb: Translations = {
     },
   },
   dashboard: {
+    stale: 'dili bag-o',
     question: 'Maayo ba ang akong manukan?',
     whatToDo: 'Unsay buhaton',
     sections: 'Mga bahin sa sensor',
@@ -361,12 +362,23 @@ const ceb: Translations = {
       'Wala o karaan na ang Google Play services niining telepono. I-update kini gikan sa Play Store, o mag-login gamit ang email ug password.',
     googleConfig:
       'Wala pa ma-set up ang Google sign-in para niining bersyon sa app. Palihug mag-login gamit ang email ug password.',
+    googleServerSetup:
+      'Wala pa nahuman ang pag-set up sa Google sign-in sa server (kulang ang Google client secret sa Supabase). Palihug mag-login gamit ang email ug password.',
     googleFailed: 'Wala mogana ang Google sign-in. Tan-awa ang imong internet ug sulayi pag-usab.',
     noAccount: 'Wala pay account?',
     signUp: 'Mag-sign up',
+    unconfirmed: 'Wala pa makumpirma ang imong email. Isulat ang code gikan sa confirmation email aron mahuman.',
+    confirmEmail: 'Kumpirmaha ang email gamit ang code',
   },
   signup: {
-    confirmEmail: 'Tan-awa ang imong email ug i-tap ang confirmation link aron mahuman ang paghimo sa imong account.',
+    verify: {
+      title: 'Kumpirmaha ang imong email',
+      intro:
+        'Nagpadala mi og confirmation email. Isulat diri ang code gikan nianang email. Mogana kini bisan sa computer nimo giablihan ang email.',
+      submit: 'Kumpirmaha ang email',
+      resend: 'Ipadala pag-usab ang email',
+      resent: 'Nagpadala mi og bag-ong email. Tan-awa ang imong inbox ug spam folder.',
+    },
     verificationFailed:
       'Kulang o expired na kining confirmation link. Kung nakumpirma na nimo ang imong email, mag-login gamit ang email ug password.',
     title: 'Paghimo og Account',
@@ -397,6 +409,12 @@ const ceb: Translations = {
     returnBack: 'Balik',
   },
   ble: {
+    registerNode: 'I-register kining ESP32 ug i-save sa database',
+    registerInfo:
+      'Idugang kining ESP32 isip sensor node (serial %{serial}) aron ma-upload sa database ang 5-minutos nga records ug makita sa Dashboard ug Analytics.',
+    askAdmin:
+      'Aron ma-save sa database ang readings, hangyoa ang administrator nga i-register ang serial %{serial} (Admin tools > Houses & sensors) ug i-assign kini kanimo.',
+    houseFull: 'Aduna nay upat ka sensor node ang %{house}. I-register kining ESP32 sa Admin tools > Houses & sensors.',
     title: 'Bluetooth sensor',
     scan: 'Pangitaa ang sensor',
     scanning: 'Nangita og ManokTek sensor…',

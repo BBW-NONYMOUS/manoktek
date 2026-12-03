@@ -9,6 +9,7 @@ import type {
   ThresholdBand,
 } from './types';
 import { PARAMETERS } from './types';
+import { upgradeLegacyAmmoniaThresholds } from './defaults';
 
 const SCORE: Record<RiskLevel, RiskScore> = { low: 0, moderate: 1, high: 2 };
 const LEVEL_BY_SCORE: RiskLevel[] = ['low', 'moderate', 'high'];
@@ -18,7 +19,10 @@ export function riskScore(level: RiskLevel): RiskScore {
 }
 
 function contains(band: ThresholdBand, value: number): boolean {
-  return (band.min_value === null || value >= band.min_value) && (band.max_value === null || value <= band.max_value);
+  return (
+    (band.min_value === null || value >= band.min_value) &&
+    (band.max_value === null || (band.parameter === 'ammonia' ? value < band.max_value : value <= band.max_value))
+  );
 }
 
 /**
@@ -26,6 +30,7 @@ function contains(band: ThresholdBand, value: number): boolean {
  *
  * When a value sits exactly on an edge shared by two bands (e.g. 32.0 °C is
  * both the top of Low and the bottom of Moderate) the lower-risk band wins.
+ * Ammonia uses an exclusive upper edge: exactly 5 is Moderate, exactly 15 High.
  * If the configuration somehow leaves the value uncovered we fail safe and
  * return High rather than silently calling it Low.
  */
@@ -52,7 +57,7 @@ function directionOf(value: number, bands: readonly ThresholdBand[], level: Risk
 }
 
 export function bandsFor(parameter: Parameter, thresholds: readonly ThresholdBand[]): ThresholdBand[] {
-  return thresholds.filter((t) => t.parameter === parameter);
+  return upgradeLegacyAmmoniaThresholds(thresholds).filter((t) => t.parameter === parameter);
 }
 
 function classifyParameter(
@@ -73,14 +78,11 @@ function classifyParameter(
  * We never average — one High parameter makes the whole reading High.
  */
 export function classifyReading(input: ReadingInput, thresholds: readonly ThresholdBand[]): ReadingClassification {
-  // Ammonia below the MQ-137's detection limit is a safe reading, not a missing one.
-  const ammonia = input.ammoniaBelowDetection ? 0 : input.ammonia;
-
   const temperature = classifyParameter('temperature', input.temperature, thresholds);
   const humidity = classifyParameter('humidity', input.humidity, thresholds);
-  const nh3Classified = classifyParameter('ammonia', ammonia, thresholds);
-  // Keep the raw value for display ("Below 5 ppm"), but classify as detected-zero.
-  const nh3 = input.ammoniaBelowDetection ? { ...nh3Classified, value: input.ammonia ?? 0 } : nh3Classified;
+  // The numeric reading is authoritative: a stale below-detection flag must
+  // never turn a high value (or a missing reading) into Low.
+  const nh3 = classifyParameter('ammonia', input.ammonia, thresholds);
 
   const overall = aggregateRisk([temperature.level, humidity.level, nh3.level]);
   const all = [temperature, humidity, nh3];

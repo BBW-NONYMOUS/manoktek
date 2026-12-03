@@ -1,4 +1,5 @@
 import type { ReadingRecord } from '@/shared/risk';
+import type { SensorSample } from '@/features/ble/samples';
 
 import type { LocalDb } from './db';
 
@@ -18,6 +19,7 @@ export interface OpPayloads {
   send_command: { deviceId: string; actuator: string; action: string; userId: string };
   /** Validated 5-minute records built on the phone from Bluetooth samples */
   ble_readings: { deviceId: string; records: ReadingRecord[] };
+  ble_samples: { deviceId: string; samples: SensorSample[] };
 }
 
 export type OpKind = keyof OpPayloads;

@@ -3,6 +3,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { api } from '@/data';
 
 import { createBleLink, type BleLink, type LinkSnapshot } from './link';
+import { loadLocalRecords, saveLocalRecords, transferLocalRecords } from './local-records';
+import { saveLocalSample, transferLocalSamples } from './local-samples';
 import { usePairings, type Pairing } from './pairings';
 import { bleSession, type FoundNode } from './session';
 
@@ -13,6 +15,22 @@ const getLink = () =>
     session: bleSession,
     ingest: (deviceId, records) => api.ingestBleReadings(deviceId, records),
     heartbeat: (deviceId) => api.bleHeartbeat(deviceId),
+    loadLocal: loadLocalRecords,
+    saveLocal: saveLocalRecords,
+    saveSample: async (p, sample) => {
+      // Registered pairings saved by older app versions may lack ownerId.
+      // Their normal authenticated outbox already owns/persists the sample.
+      if (p.deviceId && !p.ownerId) return api.ingestBleSamples(p.deviceId, [sample]);
+      await saveLocalSample(p, sample);
+      if (p.deviceId)
+        await transferLocalSamples(p, (samples) => api.ingestBleSamples(p.deviceId!, samples));
+    },
+    transferLocal: async (p) => {
+      if (p.deviceId) {
+        await transferLocalRecords(p, (records) => api.ingestBleReadings(p.deviceId!, records));
+        await transferLocalSamples(p, (samples) => api.ingestBleSamples(p.deviceId!, samples));
+      }
+    },
     now: Date.now,
     setTimeout,
     clearTimeout,
@@ -44,7 +62,7 @@ export function useBle(): LinkSnapshot & {
   pairing: Pairing | null;
   startScan: () => Promise<void>;
   stopScan: () => void;
-  pairAndConnect: (node: FoundNode, deviceId: string, serial: string | null) => Promise<void>;
+  pairAndConnect: (node: FoundNode, deviceId: string | null, serial: string | null) => Promise<void>;
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
   forget: () => Promise<void>;
@@ -59,7 +77,8 @@ export function useBle(): LinkSnapshot & {
     startScan: () => l.startScan(),
     stopScan: () => l.stopScan(),
     async pairAndConnect(node, deviceId, serial) {
-      const p: Pairing = { deviceId, peripheralId: node.peripheralId, serial };
+      const session = await api.getSession();
+      const p: Pairing = { deviceId, peripheralId: node.peripheralId, serial, ownerId: session?.userId };
       autoStarted = p.peripheralId;
       usePairings.getState().pair(p);
       await l.connect(p);

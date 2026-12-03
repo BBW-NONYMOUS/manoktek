@@ -20,6 +20,23 @@ describe('RiskBadge', () => {
 });
 
 describe('ParameterCard', () => {
+  it('does not present missing ammonia as low or below detection from stale flags', () => {
+    render(
+      <ParameterCard
+        parameter="ammonia"
+        value={null}
+        belowDetection
+        level="low"
+        direction="ok"
+        safeRange="≤ 15 ppm"
+        updatedText="Updated just now"
+      />,
+    );
+    expect(screen.queryByText('Below 5 ppm')).toBeNull();
+    expect(screen.queryByText('ppm')).toBeNull();
+    expect(screen.getByLabelText(/No reading.*No data/)).toBeTruthy();
+  });
+
   it('shows ammonia under the detection limit as "Below 5 ppm", never 0', () => {
     render(
       <ParameterCard
@@ -37,7 +54,7 @@ describe('ParameterCard', () => {
     expect(screen.queryByText('ppm')).toBeNull();
   });
 
-  it('uses plain language for the condition', () => {
+  it('uses plain language for the condition (read out; the Figma card shows only value and target)', () => {
     render(
       <ParameterCard
         parameter="temperature"
@@ -49,7 +66,8 @@ describe('ParameterCard', () => {
       />,
     );
     expect(screen.getByText('36.2')).toBeTruthy();
-    expect(screen.getByText('Too hot')).toBeTruthy();
+    expect(screen.getByLabelText(/Too hot/)).toBeTruthy();
+    expect(screen.queryByText('Too hot')).toBeNull();
   });
 });
 

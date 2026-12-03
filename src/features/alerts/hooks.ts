@@ -1,7 +1,11 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { api, type AlertWithNode } from '@/data';
 import { qk } from '@/data/query-keys';
+import { useAuth } from '@/features/auth/AuthProvider';
+
+import { getLocalAlert, isLocalAlertId, useLocalAlertStore } from './local-alerts';
 
 const PAGE = 30;
 
@@ -14,15 +18,33 @@ export function useAlertPages() {
   });
 }
 
+/** Alerts of a sensor connected directly over Bluetooth, saved on this phone (newest first). */
+export function useLocalAlerts(): AlertWithNode[] {
+  const { session } = useAuth();
+  const userId = session?.userId ?? null;
+  const all = useLocalAlertStore((s) => s.alerts);
+  return useMemo(() => (userId ? all.filter((a) => a.user_id === userId) : []), [all, userId]);
+}
+
 export function useAlert(id: number) {
-  return useQuery({ queryKey: qk.alert(id), queryFn: () => api.getAlert(id), enabled: Number.isFinite(id) });
+  const { session } = useAuth();
+  const userId = session?.userId ?? null;
+  return useQuery({
+    queryKey: qk.alert(id),
+    queryFn: async () => (isLocalAlertId(id) ? getLocalAlert(id, userId) : api.getAlert(id)),
+    enabled: Number.isFinite(id) && id !== 0,
+  });
 }
 
 /** Acknowledge with an optimistic update so the button responds instantly. */
 export function useAcknowledge() {
   const queryClient = useQueryClient();
+  const { session } = useAuth();
   return useMutation({
-    mutationFn: (id: number) => api.acknowledgeAlert(id),
+    mutationFn: async (id: number) => {
+      if (isLocalAlertId(id)) useLocalAlertStore.getState().acknowledge(id, session?.userId ?? null);
+      else await api.acknowledgeAlert(id);
+    },
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: qk.alerts });
       const mark = (a: AlertWithNode) => (a.id === id ? { ...a, status: 'acknowledged' as const } : a);
