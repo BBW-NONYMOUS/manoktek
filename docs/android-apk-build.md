@@ -7,6 +7,12 @@ and verifies that the release APK renders an interactive screen and stays open f
 emulator before attaching `manoktek.apk` to the GitHub Actions run. Compilation happens on
 EAS, not on the GitHub runner. EAS build usage and queue limits still apply.
 
+By default the workflow now compiles on the GitHub runner itself (`make apk-local`,
+which runs `eas build --local`: Gradle and CMake on the runner, with the signing key
+and the preview environment variables fetched from EAS). This does not wait in the
+EAS build queue. Choose **build_on: eas** when starting the workflow to compile on
+EAS instead. Pushing a version tag such as `v1.0.7` also starts a runner build.
+
 ## One-time setup
 
 1. In the Expo account that can access the ManokTek EAS project, create a personal

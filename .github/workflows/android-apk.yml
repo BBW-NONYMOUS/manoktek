@@ -1,8 +1,20 @@
 name: Build Android APK
 
 on:
+  # Pushing a version tag (for example v1.0.7) builds that version on this runner.
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
+      build_on:
+        description: Where to compile the APK (github = this runner, no EAS queue; eas = Expo cloud)
+        required: false
+        type: choice
+        default: github
+        options:
+          - github
+          - eas
       existing_eas_build_id:
         description: Optional completed EAS build ID to download and test without rebuilding
         required: false
@@ -31,6 +43,11 @@ jobs:
           node-version: '22'
           cache: npm
 
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Install dependencies
         run: npm ci
 
@@ -46,8 +63,18 @@ jobs:
             exit 1
           fi
 
+      - name: Build APK on this runner (Gradle and CMake)
+        if: inputs.existing_eas_build_id == '' && inputs.build_on != 'eas'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN || secrets.MANOKTEK }}
+        run: |
+          # Room for the native build: these preinstalled toolchains are not used.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h .
+          make apk-local
+
       - name: Build APK with EAS and download it
-        if: inputs.existing_eas_build_id == ''
+        if: inputs.existing_eas_build_id == '' && inputs.build_on == 'eas'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN || secrets.MANOKTEK }}
         run: make apk
