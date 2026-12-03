@@ -224,3 +224,20 @@ it('no Bluetooth (web, Expo Go, unsupported phone): says so without blaming the 
   render(<BluetoothScreen />);
   expect(screen.getByText('Bluetooth is not available in this version of the app or on this device.')).toBeTruthy();
 });
+
+it('admin, connected directly: registers the ESP32 from the connected screen', async () => {
+  mockBle.snap = snapshot({ state: 'connected' });
+  mockBle.pairing = { deviceId: null, peripheralId: 'AA:BB', serial: null };
+  mockDevices.data = [{ id: 'd1', device_name: 'node-1', serial_id: null }];
+  mockAuth.isAdmin = true;
+  mockRegister.mockResolvedValue({ id: 'd9' });
+  render(<BluetoothScreen />);
+  fireEvent.press(screen.getByRole('button', { name: 'Register this ESP32 and save to the database' }));
+  await waitFor(() =>
+    expect(mockBle.pairAndConnect).toHaveBeenCalledWith(
+      expect.objectContaining({ peripheralId: 'AA:BB' }),
+      'd9',
+      'MANOKTEK-ESP32-001',
+    ),
+  );
+});

@@ -59,6 +59,8 @@ export interface LinkDeps {
 export type BleLink = ReturnType<typeof createBleLink>;
 
 const FLUSH_EVERY_MS = 10_000;
+/** One live sample is saved and sent to the cloud per slot of this length. */
+export const CLOUD_SAMPLE_EVERY_MS = 15_000;
 const RECONNECT_MIN_MS = 2_000;
 const RECONNECT_MAX_MS = 30_000;
 /** More often than the server's offline timeout (alert_settings.offline_timeout_minutes, ≥ 1 min). */
@@ -148,10 +150,10 @@ export function createBleLink(deps: LinkDeps) {
       return emit({ wrongNode: snap.wrongNode + 1 });
     }
     const at = deps.now();
-    const slot = Math.floor(at / 10_000);
+    const slot = Math.floor(at / CLOUD_SAMPLE_EVERY_MS);
     if (pairing && deps.saveSample && slot !== lastSampleSlot) {
       lastSampleSlot = slot;
-      pendingSaves.add({ target: pairing, records: [], sample: sensorSample(sample, slot * 10_000), saving: false });
+      pendingSaves.add({ target: pairing, records: [], sample: sensorSample(sample, slot * CLOUD_SAMPLE_EVERY_MS), saving: false });
       retrySaves();
     }
     const closed = collector.add(sample, at);

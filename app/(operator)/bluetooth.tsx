@@ -52,6 +52,22 @@ export default function BluetoothScreen() {
   const serial = ble.lastSample?.serial ?? BLE_DEFAULT_SERIAL;
   const registeredHere = (nodes.data ?? []).some((n) => serialOf(n.device_id) === serial);
 
+  /** Register this ESP32 as a node, then connect to it as that node so its data goes to the cloud. */
+  const register = async (target: FoundNode) => {
+    if (!profile) return;
+    setRegisterError(null);
+    setRegistering(true);
+    try {
+      const device = await registerBleNode(serial, profile.id);
+      setPicking(null);
+      await ble.pairAndConnect(target, device.id, serial);
+    } catch (e) {
+      setRegisterError(e instanceof ApiError ? e.message : t('common.errorTitle'));
+    } finally {
+      setRegistering(false);
+    }
+  };
+
   const problems = (
     <BleProblems
       state={ble.state}
@@ -141,6 +157,23 @@ export default function BluetoothScreen() {
         {ble.wrongNode > 0 ? <Banner tone="warning" icon="alert-outline" message={t('ble.wrongNode')} /> : null}
         {ble.uploadError ? <Banner tone="danger" icon="alert-circle-outline" message={ble.uploadError} /> : null}
         <View style={styles.actions}>
+          {direct && !registeredHere && isAdmin ? (
+            <>
+              <Button
+                label={t('ble.registerNode')}
+                icon="database-plus"
+                loading={registering}
+                onPress={() =>
+                  void register({ peripheralId: ble.pairing!.peripheralId, name: BLE_DEVICE_NAME, rssi: null })
+                }
+              />
+              <Text color="textMuted">{t('ble.registerInfo', { serial })}</Text>
+              {registerError ? <Banner tone="danger" icon="alert-circle-outline" message={registerError} /> : null}
+            </>
+          ) : null}
+          {direct && !registeredHere && !isAdmin ? (
+            <Banner tone="info" icon="database" message={t('ble.askAdmin', { serial })} />
+          ) : null}
           {direct ? (
             <Button
               label={t('ble.assignNode')}
@@ -160,21 +193,6 @@ export default function BluetoothScreen() {
   }
 
   if (picking) {
-    const register = async () => {
-      if (!profile) return;
-      const target = picking;
-      setRegisterError(null);
-      setRegistering(true);
-      try {
-        const device = await registerBleNode(serial, profile.id);
-        setPicking(null);
-        await ble.pairAndConnect(target, device.id, serial);
-      } catch (e) {
-        setRegisterError(e instanceof ApiError ? e.message : t('common.errorTitle'));
-      } finally {
-        setRegistering(false);
-      }
-    };
     // This ESP32's own node first.
     const choices = [...(nodes.data ?? [])].sort(
       (a, b) => Number(serialOf(b.device_id) === serial) - Number(serialOf(a.device_id) === serial),
@@ -186,7 +204,7 @@ export default function BluetoothScreen() {
         </Text>
         {!registeredHere && isAdmin ? (
           <>
-            <Button label={t('ble.registerNode')} icon="database-plus" loading={registering} onPress={register} />
+            <Button label={t('ble.registerNode')} icon="database-plus" loading={registering} onPress={() => void register(picking)} />
             <Text color="textMuted">{t('ble.registerInfo', { serial })}</Text>
             {registerError ? <Banner tone="danger" icon="alert-circle-outline" message={registerError} /> : null}
           </>

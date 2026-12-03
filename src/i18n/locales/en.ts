@@ -442,7 +442,7 @@ const en = {
     liveRelayState: 'Fan: %{fan} · Bulb: %{bulb}',
     outputOn: 'On',
     outputOff: 'Off',
-    liveRecording: 'Live samples are queued for cloud sync every 10 seconds while connected.',
+    liveRecording: 'Live samples are sent to the cloud every 15 seconds while connected.',
     extendedFirmwareNeeded: 'Update the ESP32 firmware to include light and fan/bulb states in recorded samples.',
     ammoniaStatus: 'NH3 (ammonia): %{level}',
     ammoniaCalibrationRequired: 'NH3 sensor is sending readings. Reference calibration is required before ppm and Low / Moderate / High are available.',

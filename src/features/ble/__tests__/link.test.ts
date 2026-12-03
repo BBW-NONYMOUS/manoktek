@@ -78,7 +78,7 @@ function setup(over: Partial<BleSession> = {}, extra: Partial<LinkDeps> = {}) {
 }
 
 describe('BleLink', () => {
-  it('saves live samples immediately, once per ten-second slot, including light and relay states', async () => {
+  it('saves live samples immediately, once per 15-second slot, including light and relay states', async () => {
     const saveSample = jest.fn(async () => undefined);
     const { fake, link, ingest } = setup({}, { saveSample });
     await link.connect(PAIRING);
@@ -92,7 +92,7 @@ describe('BleLink', () => {
       is_dark: true, fan_on: true, bulb_on: true,
     }));
     expect(ingest).not.toHaveBeenCalled();
-    await jest.advanceTimersByTimeAsync(10_000);
+    await jest.advanceTimersByTimeAsync(15_000);
     fake.message!(value);
     await jest.advanceTimersByTimeAsync(0);
     expect(saveSample).toHaveBeenCalledTimes(2);

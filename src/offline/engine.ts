@@ -118,7 +118,7 @@ export class SyncEngine {
 
   /** Upload waiting changes without downloading the server snapshots. */
   async upload(): Promise<void> {
-    // Live samples arrive every ten seconds. Upload the durable outbox without
+    // Live samples arrive every 15 seconds. Upload the durable outbox without
     // downloading all dashboard/history tables on every sensor notification.
     await this.exclusive(async () => {
       try {

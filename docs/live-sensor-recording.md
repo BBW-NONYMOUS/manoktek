@@ -1,6 +1,6 @@
 # Live sensor recording
 
-The app records one Bluetooth observation per ten-second slot in Supabase
+The app records one Bluetooth observation per 15-second slot in Supabase
 `public.sensor_samples`. Each row contains temperature, humidity, ammonia,
 the ammonia estimate flag, raw ADC and the node's warning level, light raw ADC, darkness, fan/bulb output
 states, and manual-override flags. Light ADC is not a lux measurement. Relay
@@ -44,7 +44,7 @@ order by s.recorded_at desc
 limit 30;
 ```
 
-With the registered node connected, fresh rows should arrive roughly every ten
+With the registered node connected, fresh rows should arrive roughly every 15
 seconds. Check both `recorded_at` and `received_at` to distinguish current samples
 from an offline backlog. Cover/uncover the LDR and compare `light_raw_adc` and
 `is_dark`. Check fan/bulb state against the device's actual outputs. If optional
